@@ -511,6 +511,8 @@ export default function Workspace({
               </span>
             ) : voice.sttError ? (
               <span className="text-[9.5px] text-amber">{voice.sttError}</span>
+            ) : voice.ttsError ? (
+              <span className="text-[9.5px] text-amber">{voice.ttsError}</span>
             ) : (
               <span className="text-[9.5px] text-line-strong">
                 Enter sends · Shift+Enter newline · one request at a time

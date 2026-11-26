@@ -102,6 +102,7 @@ export function useVoice({
   const [liveTranscript, setLiveTranscript] = useState('');
   const [sttError, setSttError] = useState(null);
   const [speaking, setSpeaking] = useState(false);
+  const [ttsError, setTtsError] = useState(null);
   const [voices, setVoices] = useState([]);
   const [autoSpeak, setAutoSpeakState] = useState(() => readStored(AUTOSPEAK_KEY, 'true') === 'true');
   const [voiceName, setVoiceNameState] = useState(() => readStored(VOICE_KEY, ''));
@@ -447,6 +448,7 @@ export function useVoice({
 
       stopRemoteAudio();
       SynthesisImpl?.cancel();
+      setTtsError(null);
 
       try {
         const blob = await api.tts({
@@ -458,6 +460,9 @@ export function useVoice({
 
         const url = URL.createObjectURL(blob);
         const audio = new Audio(url);
+        // Slightly slower than the already-calm neural default.
+        audio.playbackRate = 0.9;
+        audio.preservesPitch = true;
         remoteAudioRef.current = audio;
         remoteUrlRef.current = url;
 
@@ -469,10 +474,25 @@ export function useVoice({
         };
 
         await audio.play();
+        setTtsError(null);
         return true;
-      } catch {
-        // Offline, proxy down, or autoplay blocked: use the local voice.
-        return speakWithBrowser(clean);
+      } catch (error) {
+        const message = error?.message ?? 'Speech synthesis failed';
+        // Only a genuinely unreachable endpoint should fall back silently-ish;
+        // a real API error is surfaced instead of pretending the robot voice is fine.
+        const unreachable =
+          error?.name === 'TypeError' ||
+          error?.status === 502 ||
+          error?.status === 503 ||
+          /failed to fetch|network|unreachable/i.test(message);
+
+        if (unreachable) {
+          setTtsError('Neural voice unreachable — spoke with the browser voice instead.');
+          return speakWithBrowser(clean);
+        }
+
+        setTtsError(`Neural voice failed: ${message}`);
+        return false;
       }
     },
     [speakWithBrowser, stopRemoteAudio],
@@ -490,6 +510,7 @@ export function useVoice({
       liveTranscript,
       sttError,
       speaking,
+      ttsError,
       voices,
       autoSpeak,
       voiceName,
@@ -509,6 +530,7 @@ export function useVoice({
       liveTranscript,
       sttError,
       speaking,
+      ttsError,
       voices,
       autoSpeak,
       voiceName,

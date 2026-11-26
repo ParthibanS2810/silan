@@ -146,6 +146,9 @@ export default function Settings({
               (Pallavi / Valluvar for Tamil, Neerja / Prabhat for English). The browser voice is used
               only when the server is unreachable.
             </p>
+            {voice.ttsError ? (
+              <p className="mt-1 text-[10.5px] text-amber">{voice.ttsError}</p>
+            ) : null}
           </label>
 
           <div className="flex flex-wrap items-center gap-2">
