@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     host: true,
+    allowedHosts: ['.trycloudflare.com'],
     proxy: {
       '/api': 'http://localhost:5000',
     },
