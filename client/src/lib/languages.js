@@ -1,4 +1,4 @@
-// Language + Tamil register metadata shared by Settings, AgentChat and useVoice.
+// Language + Tamil register metadata shared by the workspace rail, composer and useVoice.
 
 export const LANGUAGES = [
   { value: 'auto', label: 'Auto', hint: 'Match whatever I speak', code: null },
@@ -10,6 +10,12 @@ export const LANGUAGES = [
 ];
 
 export const AUTO_LANGUAGE_CODE = 'en-IN';
+
+/** Neural TTS voices served by /api/tts (Microsoft Edge voices, no API key). */
+export const TTS_PERSONAS = [
+  { value: 'female', label: 'Pallavi / Neerja', hint: 'Warm female neural voice' },
+  { value: 'male', label: 'Valluvar / Prabhat', hint: 'Calm male neural voice' },
+];
 
 /**
  * Languages task titles/descriptions/schedule labels are STORED in. Deliberately
@@ -43,6 +49,18 @@ export function normalizeTamilStyle(value) {
 
 export function normalizeTaskLanguage(value) {
   return TASK_LANGUAGE_VALUES.has(value) ? value : 'en';
+}
+
+export function normalizeTtsPersona(value) {
+  return value === 'male' ? 'male' : 'female';
+}
+
+export function loadTtsPersona() {
+  return normalizeTtsPersona(read('silan.ttsPersona', 'female'));
+}
+
+export function saveTtsPersona(value) {
+  write('silan.ttsPersona', normalizeTtsPersona(value));
 }
 
 export function languageLabel(value) {

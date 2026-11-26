@@ -21,7 +21,8 @@ function currentState() {
 router.post('/agent/chat', async (req, res) => {
   try {
     const payload = req.body ?? {};
-    const { reply, toolCalls, provider, model, replyLanguage, tamilStyle, taskLanguage } = await runAgentTurn(
+    const { reply, toolCalls, provider, model, replyLanguage, resolvedLanguage, tamilStyle, taskLanguage } =
+      await runAgentTurn(
       payload.message,
       {
         // `language` is the pre-Stage-6 field name; keep accepting it.
@@ -41,6 +42,7 @@ router.post('/agent/chat', async (req, res) => {
       model,
       date,
       replyLanguage,
+      resolvedLanguage,
       tamilStyle,
       taskLanguage,
       language: replyLanguage,

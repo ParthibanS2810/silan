@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { Badge, Card, EmptyState, ErrorBanner, SectionHeading, Spinner } from './ui.jsx';
+import QuickDateStrip from './QuickDateStrip.jsx';
 import { api } from '../lib/api.js';
 import {
   PRIORITY_RANK,
@@ -20,6 +21,7 @@ import {
   minutesLabel,
   priorityMeta,
   statusSummary,
+  todayISO,
   whatsappUrl,
 } from '../lib/ui.js';
 
@@ -50,14 +52,14 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
         if (!draft.title.trim() || busy) return;
         onSubmit(draft);
       }}
-      className="space-y-3 rounded-xl border border-line bg-canvas/50 p-3"
+      className="space-y-3 rounded-2xl border border-white/[0.07] bg-black/20 p-3"
     >
       <input
         autoFocus
         value={draft.title}
         onChange={update('title')}
         placeholder="What needs to happen?"
-        className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-body placeholder:text-line-strong focus:border-accent/60 focus:outline-none"
+        className="w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[13px] text-ink placeholder:text-line-strong transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
       />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -66,7 +68,7 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
           <select
             value={draft.priority}
             onChange={update('priority')}
-            className="w-full rounded-lg border border-line bg-surface px-2 py-1.5 text-sm text-body focus:border-accent/60 focus:outline-none"
+            className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
           >
             <option value="high">High</option>
             <option value="medium">Medium</option>
@@ -80,7 +82,7 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
             type="date"
             value={draft.dueDate ?? ''}
             onChange={update('dueDate')}
-            className="w-full rounded-lg border border-line bg-surface px-2 py-1.5 text-sm text-body focus:border-accent/60 focus:outline-none"
+            className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
           />
         </label>
 
@@ -93,7 +95,7 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
             step={5}
             value={draft.estimatedMinutes}
             onChange={update('estimatedMinutes')}
-            className="w-full rounded-lg border border-line bg-surface px-2 py-1.5 text-sm text-body focus:border-accent/60 focus:outline-none"
+            className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
           />
         </label>
       </div>
@@ -119,7 +121,7 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
   );
 }
 
-export default function TaskBoard({ tasks, onChanged }) {
+export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(), onSelectDate, markers }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [creating, setCreating] = useState(false);
@@ -129,8 +131,17 @@ export default function TaskBoard({ tasks, onChanged }) {
   const [creatingBusy, setCreatingBusy] = useState(false);
   const [error, setError] = useState(null);
 
+  // Day scope first: due that exact day, plus undated work when viewing today.
+  const dayScoped = useMemo(
+    () =>
+      tasks.filter(
+        (task) => task.due_date === selectedDate || (!task.due_date && selectedDate === todayISO()),
+      ),
+    [tasks, selectedDate],
+  );
+
   const visible = useMemo(() => {
-    return tasks
+    return dayScoped
       .filter((task) => statusFilter === 'all' || task.status === statusFilter)
       .filter((task) => priorityFilter === 'all' || task.priority === priorityFilter)
       .sort((a, b) => {
@@ -143,7 +154,7 @@ export default function TaskBoard({ tasks, onChanged }) {
         }
         return a.id - b.id;
       });
-  }, [tasks, statusFilter, priorityFilter]);
+  }, [dayScoped, statusFilter, priorityFilter]);
 
   const run = async (id, action) => {
     setBusyId(id);
@@ -197,10 +208,11 @@ export default function TaskBoard({ tasks, onChanged }) {
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-ink">Tasks</h1>
-          <p className="mt-1 text-sm text-muted">
-            {tasks.filter((task) => task.status === 'pending').length} pending ·{' '}
-            {tasks.filter((task) => task.status === 'completed').length} done
+          <h1 className="text-xl font-semibold tracking-tight text-ink">Tasks</h1>
+          <p className="mt-1 font-mono text-[11px] text-muted">
+            {dayScoped.filter((task) => task.status === 'pending').length} pending ·{' '}
+            {dayScoped.filter((task) => task.status === 'completed').length} done ·{' '}
+            {formatDue(selectedDate) ?? selectedDate}
           </p>
         </div>
 
@@ -225,6 +237,13 @@ export default function TaskBoard({ tasks, onChanged }) {
         </div>
       </header>
 
+      <QuickDateStrip
+        value={selectedDate}
+        onChange={(iso) => onSelectDate?.(iso)}
+        markers={markers}
+        className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-2 py-1.5"
+      />
+
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
       {creating ? (
@@ -233,13 +252,13 @@ export default function TaskBoard({ tasks, onChanged }) {
             onSubmit={createTask}
             onCancel={() => setCreating(false)}
             busy={creatingBusy}
-            initial={EMPTY_DRAFT}
+            initial={{ ...EMPTY_DRAFT, dueDate: selectedDate }}
           />
         </Card>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-lg border border-line bg-surface p-0.5">
+        <div className="inline-flex rounded-xl border border-white/[0.07] bg-white/[0.03] p-0.5">
           {STATUS_FILTERS.map((filter) => (
             <button
               key={filter.value}
@@ -247,7 +266,7 @@ export default function TaskBoard({ tasks, onChanged }) {
               onClick={() => setStatusFilter(filter.value)}
               className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
                 statusFilter === filter.value
-                  ? 'bg-raised text-ink'
+                  ? 'bg-white/[0.08] text-ink shadow-sm'
                   : 'text-muted hover:text-body'
               }`}
             >
@@ -259,7 +278,7 @@ export default function TaskBoard({ tasks, onChanged }) {
         <select
           value={priorityFilter}
           onChange={(event) => setPriorityFilter(event.target.value)}
-          className="rounded-lg border border-line bg-surface px-2 py-1 text-xs text-body focus:outline-none"
+          className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
         >
           {PRIORITY_FILTERS.map((filter) => (
             <option key={filter.value} value={filter.value}>
@@ -274,11 +293,11 @@ export default function TaskBoard({ tasks, onChanged }) {
           <Card className="p-4">
             <EmptyState
               icon={ListChecks}
-              title={tasks.length ? 'Nothing matches these filters' : 'No tasks yet'}
+              title={dayScoped.length ? 'Nothing matches these filters' : 'Nothing due this day'}
               hint={
-                tasks.length
+                dayScoped.length
                   ? 'Try a different status or priority.'
-                  : 'Add one here, or just tell the agent what needs doing.'
+                  : 'Undated tasks show under Today. Pick another date, or add one for this day.'
               }
             />
           </Card>
@@ -292,7 +311,7 @@ export default function TaskBoard({ tasks, onChanged }) {
           const busy = busyId === task.id;
 
           return (
-            <Card key={task.id} className={`p-3 ${done ? 'opacity-70' : ''}`}>
+            <Card key={task.id} interactive className={`px-3 py-3 ${done ? 'opacity-65' : ''}`}>
               {editingId === task.id ? (
                 <TaskForm
                   initial={{
@@ -363,7 +382,7 @@ export default function TaskBoard({ tasks, onChanged }) {
                         <RotateCcw className="size-3" aria-hidden="true" />
                         {minutesLabel(task.estimated_minutes ?? 60)}
                       </span>
-                      <span className="tabular-nums text-line-strong">#{task.id}</span>
+                      <span className="font-mono tabular-nums text-line-strong">#{task.id}</span>
                     </div>
                   </div>
 
@@ -409,7 +428,7 @@ export default function TaskBoard({ tasks, onChanged }) {
         })}
       </div>
 
-      <Card className="p-4">
+      <Card className="p-4" interactive>
         <SectionHeading
           title="One-tap share"
           description="Send today's status to WhatsApp without copying anything."

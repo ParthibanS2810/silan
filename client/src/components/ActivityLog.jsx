@@ -11,8 +11,8 @@ export default function ActivityLog({ logs, loading, onRefresh }) {
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-ink">Activity</h1>
-          <p className="mt-1 text-sm text-muted">
+          <h1 className="text-xl font-semibold tracking-tight text-ink">Activity</h1>
+          <p className="mt-1 text-[12px] text-muted">
             Every tool the agent executed, straight from the agent_logs table.
           </p>
         </div>
@@ -20,7 +20,7 @@ export default function ActivityLog({ logs, loading, onRefresh }) {
           type="button"
           onClick={onRefresh}
           disabled={loading}
-          className="tap inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-body hover:border-line-strong disabled:opacity-40"
+          className="tap inline-flex items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[12px] text-body transition-all duration-300 hover:border-white/20 hover:bg-white/[0.06] disabled:opacity-40"
         >
           {loading ? (
             <Spinner className="size-4" />
@@ -45,7 +45,7 @@ export default function ActivityLog({ logs, loading, onRefresh }) {
             {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-line text-[11px] uppercase tracking-wide text-muted">
+                <thead className="border-b border-white/[0.07] text-[10px] uppercase tracking-[0.14em] text-muted">
                   <tr>
                     <th className="px-4 py-2 font-medium">When</th>
                     <th className="px-4 py-2 font-medium">Tool</th>
@@ -54,10 +54,10 @@ export default function ActivityLog({ logs, loading, onRefresh }) {
                     <th className="px-4 py-2 font-medium">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line/70">
+                <tbody className="divide-y divide-white/[0.05]">
                   {logs.map((row) => (
                     <tr key={row.id} className="align-top">
-                      <td className="whitespace-nowrap px-4 py-2 text-xs text-muted">
+                      <td className="whitespace-nowrap px-4 py-2 font-mono text-[11px] text-muted">
                         {relativeTime(row.created_at)}
                       </td>
                       <td className="px-4 py-2">
@@ -81,12 +81,12 @@ export default function ActivityLog({ logs, loading, onRefresh }) {
             </div>
 
             {/* Mobile cards */}
-            <ul className="divide-y divide-line/70 md:hidden">
+            <ul className="divide-y divide-white/[0.05] md:hidden">
               {logs.map((row) => (
                 <li key={row.id} className="space-y-2 px-3 py-3">
                   <div className="flex items-center justify-between gap-2">
                     <ToolChip name={row.tool_name} status={statusOf(row)} />
-                    <span className="text-[11px] text-line-strong">{relativeTime(row.created_at)}</span>
+                    <span className="font-mono text-[10px] text-line-strong">{relativeTime(row.created_at)}</span>
                   </div>
                   <p className="line-clamp-2 text-xs text-body">{row.user_prompt}</p>
                   <p className="line-clamp-2 font-mono text-[11px] text-muted">

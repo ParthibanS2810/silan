@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api } from '../lib/api.js';
 import { languageCode } from '../lib/languages.js';
 
 // Browser-native voice: no API keys, no paid STT/TTS.
@@ -88,7 +89,12 @@ function joinTranscript(first, second) {
  * On browsers without recognition (notably iOS Safari) `sttSupported` is false
  * so callers can hide the mic while keeping TTS and typing fully usable.
  */
-export function useVoice({ onFinalTranscript, onTranscriptChange, language = 'auto' } = {}) {
+export function useVoice({
+  onFinalTranscript,
+  onTranscriptChange,
+  language = 'auto',
+  ttsPersona = 'female',
+} = {}) {
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
   // Finals + interim for the whole session. Kept after the mic stops so callers
@@ -109,6 +115,9 @@ export function useVoice({ onFinalTranscript, onTranscriptChange, language = 'au
   const voicesRef = useRef(voices);
   const autoSpeakRef = useRef(autoSpeak);
   const languageRef = useRef(language);
+  const personaRef = useRef(ttsPersona);
+  const remoteAudioRef = useRef(null);
+  const remoteUrlRef = useRef(null);
 
   // Session state for the recognition loop.
   const finalBufferRef = useRef('');
@@ -130,7 +139,8 @@ export function useVoice({ onFinalTranscript, onTranscriptChange, language = 'au
     voicesRef.current = voices;
     autoSpeakRef.current = autoSpeak;
     languageRef.current = language;
-  }, [onFinalTranscript, onTranscriptChange, voiceName, voices, autoSpeak, language]);
+    personaRef.current = ttsPersona;
+  }, [onFinalTranscript, onTranscriptChange, voiceName, voices, autoSpeak, language, ttsPersona]);
 
   const sttSupported = Boolean(SpeechRecognitionImpl);
   const ttsSupported = Boolean(SynthesisImpl);
@@ -158,6 +168,14 @@ export function useVoice({ onFinalTranscript, onTranscriptChange, language = 'au
         recognitionRef.current?.abort();
       } catch {
         // ignore
+      }
+      if (remoteAudioRef.current) {
+        remoteAudioRef.current.pause();
+        remoteAudioRef.current = null;
+      }
+      if (remoteUrlRef.current) {
+        URL.revokeObjectURL(remoteUrlRef.current);
+        remoteUrlRef.current = null;
       }
       SynthesisImpl?.cancel();
     };
@@ -373,12 +391,29 @@ export function useVoice({ onFinalTranscript, onTranscriptChange, language = 'au
     [ensureRecognition],
   );
 
-  const stopSpeaking = useCallback(() => {
-    SynthesisImpl?.cancel();
+  const stopRemoteAudio = useCallback(() => {
+    const audio = remoteAudioRef.current;
+    if (audio) {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+      remoteAudioRef.current = null;
+    }
+    if (remoteUrlRef.current) {
+      URL.revokeObjectURL(remoteUrlRef.current);
+      remoteUrlRef.current = null;
+    }
     setSpeaking(false);
   }, []);
 
-  const speak = useCallback((text) => {
+  const stopSpeaking = useCallback(() => {
+    stopRemoteAudio();
+    SynthesisImpl?.cancel();
+    setSpeaking(false);
+  }, [stopRemoteAudio]);
+
+  /** Browser speechSynthesis — only used when the neural endpoint is unavailable. */
+  const speakWithBrowser = useCallback((text) => {
     const clean = String(text ?? '').trim();
     if (!SynthesisImpl || !clean) return false;
 
@@ -387,7 +422,6 @@ export function useVoice({ onFinalTranscript, onTranscriptChange, language = 'au
     const explicit = voicesRef.current.find((candidate) => candidate.name === voiceNameRef.current);
     const voice = explicit ?? pickVoiceForLanguage(voicesRef.current, languageCode(languageRef.current));
     if (voice) utterance.voice = voice;
-    // Keep the utterance language aligned with the chosen voice.
     utterance.lang = voice?.lang ?? languageCode(languageRef.current);
     utterance.rate = 1.02;
     utterance.pitch = 1;
@@ -400,6 +434,49 @@ export function useVoice({ onFinalTranscript, onTranscriptChange, language = 'au
     SynthesisImpl.speak(utterance);
     return true;
   }, []);
+
+  /**
+   * Natural neural speech via POST /api/tts, played through an HTML5 Audio
+   * element. Falls back to the browser voice only when the endpoint is
+   * unreachable (offline) or synthesis fails.
+   */
+  const speak = useCallback(
+    async (text) => {
+      const clean = String(text ?? '').trim();
+      if (!clean) return false;
+
+      stopRemoteAudio();
+      SynthesisImpl?.cancel();
+
+      try {
+        const blob = await api.tts({
+          text: clean,
+          language: languageRef.current,
+          voice: personaRef.current,
+        });
+        if (!blob || blob.size === 0) throw new Error('empty audio');
+
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        remoteAudioRef.current = audio;
+        remoteUrlRef.current = url;
+
+        audio.onplay = () => setSpeaking(true);
+        audio.onended = () => stopRemoteAudio();
+        audio.onerror = () => {
+          stopRemoteAudio();
+          speakWithBrowser(clean);
+        };
+
+        await audio.play();
+        return true;
+      } catch {
+        // Offline, proxy down, or autoplay blocked: use the local voice.
+        return speakWithBrowser(clean);
+      }
+    },
+    [speakWithBrowser, stopRemoteAudio],
+  );
 
   /** Speak only when the user has auto-speak enabled. */
   const speakIfEnabled = useCallback((text) => (autoSpeakRef.current ? speak(text) : false), [speak]);

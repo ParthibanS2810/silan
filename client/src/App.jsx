@@ -1,43 +1,45 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity as ActivityIcon,
   CalendarClock,
   Circle,
-  Database,
+  GitPullRequest,
   LayoutDashboard,
   ListChecks,
-  MessagesSquare,
   Settings as SettingsIcon,
-  WifiOff,
 } from 'lucide-react';
-import AgentChat from './components/AgentChat.jsx';
-import ActivityLog from './components/ActivityLog.jsx';
+import BrandEmblem from './components/BrandEmblem.jsx';
 import DailyPlanner from './components/DailyPlanner.jsx';
+import GitHubRail from './components/GitHubRail.jsx';
 import IncomingCallModal from './components/IncomingCallModal.jsx';
-import Overview from './components/Overview.jsx';
 import Settings from './components/Settings.jsx';
 import TaskBoard from './components/TaskBoard.jsx';
+import Workspace from './components/Workspace.jsx';
 import { useVoice } from './hooks/useVoice.js';
 import { api } from './lib/api.js';
 import {
-  loadLanguage,
+  loadReplyLanguage,
   loadTamilStyle,
+  loadTaskLanguage,
+  loadTtsPersona,
   normalizeLanguage,
   normalizeTamilStyle,
-  saveLanguage,
+  normalizeTaskLanguage,
+  normalizeTtsPersona,
+  saveReplyLanguage,
   saveTamilStyle,
+  saveTaskLanguage,
+  saveTtsPersona,
 } from './lib/languages.js';
 import { todayISO } from './lib/ui.js';
 
 const NAV = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'chat', label: 'Agent', icon: MessagesSquare },
+  { id: 'workspace', label: 'Workspace', icon: LayoutDashboard },
   { id: 'tasks', label: 'Tasks', icon: ListChecks },
   { id: 'planner', label: 'Planner', icon: CalendarClock },
-  { id: 'activity', label: 'Activity', icon: ActivityIcon },
-  { id: 'settings', label: 'Settings', icon: SettingsIcon },
+  { id: 'github', label: 'GitHub', icon: GitPullRequest, badge: true },
 ];
 
+const TAB_IDS = new Set([...NAV.map((item) => item.id), 'settings']);
 const REFRESH_MS = 20_000;
 
 function newId() {
@@ -48,7 +50,7 @@ function newId() {
 
 function tabFromHash() {
   const hash = window.location.hash.replace('#', '');
-  return NAV.some((item) => item.id === hash) ? hash : 'overview';
+  return TAB_IDS.has(hash) ? hash : 'workspace';
 }
 
 export default function App() {
@@ -56,6 +58,7 @@ export default function App() {
   const [tasks, setTasks] = useState([]);
   const [schedule, setSchedule] = useState([]);
   const [date, setDate] = useState(todayISO);
+  const [selectedDate, setSelectedDate] = useState(todayISO);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -64,50 +67,49 @@ export default function App() {
   const [logs, setLogs] = useState([]);
   const [logsLoading, setLogsLoading] = useState(false);
   const [testCallSignal, setTestCallSignal] = useState(0);
-  const [language, setLanguage] = useState(loadLanguage);
+
+  const [replyLanguage, setReplyLanguage] = useState(loadReplyLanguage);
   const [tamilStyle, setTamilStyle] = useState(loadTamilStyle);
+  const [taskLanguage, setTaskLanguage] = useState(loadTaskLanguage);
+  const [ttsPersona, setTtsPersona] = useState(loadTtsPersona);
+
+  const [issuesQuery, setIssuesQuery] = useState({ state: 'open', repo: '' });
+  const [issues, setIssues] = useState(null);
+  const [issuesLoading, setIssuesLoading] = useState(false);
+  const [issuesError, setIssuesError] = useState(null);
+  const [importingRepo, setImportingRepo] = useState(null);
+  const [issuesNote, setIssuesNote] = useState(null);
 
   const sendingRef = useRef(false);
-  // The speech engine follows the selected language for STT and TTS voice choice.
-  const voice = useVoice({ language });
+  // Speech follows the reply language; TTS plays the selected neural persona.
+  const voice = useVoice({ language: replyLanguage, ttsPersona });
 
-  // Hash routing keeps views deep-linkable and gives Android/iOS back a target.
-  useEffect(() => {
-    const onHashChange = () => setTab(tabFromHash());
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+  const loadScheduleFor = useCallback(async (day) => {
+    const data = await api.getSchedule(day);
+    setSchedule(data?.blocks ?? []);
+    if (data?.date) setDate(data.date);
+    return data;
   }, []);
 
-  const changeLanguage = useCallback((value) => {
-    const next = normalizeLanguage(value);
-    setLanguage(next);
-    saveLanguage(next);
-  }, []);
-
-  const changeTamilStyle = useCallback((value) => {
-    const next = normalizeTamilStyle(value);
-    setTamilStyle(next);
-    saveTamilStyle(next);
-  }, []);
-
-  const navigate = useCallback((id) => {
-    setTab(id);
-    if (window.location.hash !== `#${id}`) window.location.hash = id;
-  }, []);
-
-  const refresh = useCallback(async ({ quiet = false } = {}) => {
-    try {
-      const [taskData, scheduleData] = await Promise.all([api.listTasks('all'), api.getSchedule()]);
-      setTasks(taskData?.tasks ?? []);
-      setSchedule(scheduleData?.blocks ?? []);
-      if (scheduleData?.date) setDate(scheduleData.date);
-      setLoadError(null);
-    } catch (error) {
-      if (!quiet) setLoadError(error.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const refresh = useCallback(
+    async ({ quiet = false } = {}) => {
+      try {
+        const [taskData, scheduleData] = await Promise.all([
+          api.listTasks('all'),
+          api.getSchedule(selectedDate),
+        ]);
+        setTasks(taskData?.tasks ?? []);
+        setSchedule(scheduleData?.blocks ?? []);
+        if (scheduleData?.date) setDate(scheduleData.date);
+        setLoadError(null);
+      } catch (error) {
+        if (!quiet) setLoadError(error.message);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [selectedDate],
+  );
 
   const loadHealth = useCallback(async () => {
     try {
@@ -129,6 +131,19 @@ export default function App() {
     }
   }, []);
 
+  const loadIssues = useCallback(async (query) => {
+    setIssuesLoading(true);
+    try {
+      const data = await api.githubIssues(query);
+      setIssues(data);
+      setIssuesError(null);
+    } catch (error) {
+      setIssuesError(error.message);
+    } finally {
+      setIssuesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     refresh();
     loadHealth();
@@ -137,13 +152,66 @@ export default function App() {
   }, [refresh, loadHealth]);
 
   useEffect(() => {
-    if (tab === 'activity') loadLogs();
-    if (tab === 'settings') loadHealth();
+    // Activity audit log now lives inside Settings.
+    if (tab === 'settings') {
+      loadLogs();
+      loadHealth();
+    }
   }, [tab, loadLogs, loadHealth]);
 
+  useEffect(() => {
+    loadIssues(issuesQuery);
+    const id = setInterval(() => loadIssues(issuesQuery), 60_000);
+    return () => clearInterval(id);
+  }, [issuesQuery, loadIssues]);
+
+  // Hash routing keeps views deep-linkable and gives the mobile back button a target.
+  useEffect(() => {
+    const onHashChange = () => setTab(tabFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const navigate = useCallback((id) => {
+    setTab(id);
+    if (window.location.hash !== `#${id}`) window.location.hash = id;
+  }, []);
+
+  const changeReplyLanguage = useCallback((value) => {
+    const next = normalizeLanguage(value);
+    setReplyLanguage(next);
+    saveReplyLanguage(next);
+  }, []);
+
+  const changeTamilStyle = useCallback((value) => {
+    const next = normalizeTamilStyle(value);
+    setTamilStyle(next);
+    saveTamilStyle(next);
+  }, []);
+
+  const changeTaskLanguage = useCallback((value) => {
+    const next = normalizeTaskLanguage(value);
+    setTaskLanguage(next);
+    saveTaskLanguage(next);
+  }, []);
+
+  const changeTtsPersona = useCallback((value) => {
+    const next = normalizeTtsPersona(value);
+    setTtsPersona(next);
+    saveTtsPersona(next);
+  }, []);
+
+  const selectDate = useCallback(
+    (iso) => {
+      setSelectedDate(iso);
+      loadScheduleFor(iso).catch((error) => setLoadError(error.message));
+    },
+    [loadScheduleFor],
+  );
+
   /**
-   * Single-flight agent turn. There is deliberately no retry: the backend may
-   * already have executed tools before a network error surfaces.
+   * Single-flight agent turn. No retry, ever: the backend may already have run
+   * tools before a network error surfaces.
    */
   const sendMessage = useCallback(
     async (rawText) => {
@@ -152,10 +220,13 @@ export default function App() {
 
       sendingRef.current = true;
       setSending(true);
-      setMessages((current) => [...current, { id: newId(), role: 'user', text, at: new Date().toISOString() }]);
+      setMessages((current) => [
+        ...current,
+        { id: newId(), role: 'user', text, at: new Date().toISOString() },
+      ]);
 
       try {
-        const data = await api.chat(text, { language, tamilStyle });
+        const data = await api.chat(text, { replyLanguage, tamilStyle, taskLanguage });
         setMessages((current) => [
           ...current,
           {
@@ -168,8 +239,13 @@ export default function App() {
           },
         ]);
         if (Array.isArray(data?.tasks)) setTasks(data.tasks);
-        if (Array.isArray(data?.schedule)) setSchedule(data.schedule);
-        if (data?.date) setDate(data.date);
+        // The server plans "today"; if another day is being viewed, reload that day.
+        if (data?.date === selectedDate && Array.isArray(data?.schedule)) {
+          setSchedule(data.schedule);
+          setDate(data.date);
+        } else {
+          loadScheduleFor(selectedDate).catch(() => {});
+        }
         voice.speakIfEnabled(data?.reply);
         return data;
       } catch (error) {
@@ -192,7 +268,7 @@ export default function App() {
         setSending(false);
       }
     },
-    [voice, language, tamilStyle],
+    [voice, replyLanguage, tamilStyle, taskLanguage, selectedDate, loadScheduleFor],
   );
 
   const completeFromCall = useCallback(
@@ -203,39 +279,83 @@ export default function App() {
     [refresh],
   );
 
-  const importGithub = useCallback(
+  const importIssues = useCallback(
+    async (issue) => {
+      const repo = issue?.repository;
+      if (!repo) return null;
+      setImportingRepo(repo);
+      setIssuesNote(null);
+      try {
+        const result = await api.githubImport(repo);
+        await refresh({ quiet: true });
+        await loadIssues(issuesQuery);
+        setIssuesNote(
+          `Imported ${result.imported} new issue${result.imported === 1 ? '' : 's'} from ${repo}` +
+            (result.skipped ? ` · ${result.skipped} already tracked` : ''),
+        );
+        return result;
+      } catch (error) {
+        setIssuesError(error.message);
+        return null;
+      } finally {
+        setImportingRepo(null);
+      }
+    },
+    [refresh, loadIssues, issuesQuery],
+  );
+
+  const importFromSettings = useCallback(
     async (repo) => {
       const result = await api.githubImport(repo);
       await refresh({ quiet: true });
+      await loadIssues(issuesQuery);
       return result;
     },
-    [refresh],
+    [refresh, loadIssues, issuesQuery],
   );
 
-  const lastAgentMessage = useMemo(() => {
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-      if (messages[index].role === 'agent') return messages[index];
+  const importedNumbers = useMemo(() => {
+    const numbers = new Set();
+    for (const task of tasks) {
+      if (task.source !== 'github') continue;
+      const match = /^#(\d+)/.exec(task.title ?? '');
+      if (match) numbers.add(Number(match[1]));
     }
-    return null;
-  }, [messages]);
+    return numbers;
+  }, [tasks]);
 
+  const datesWithTasks = useMemo(() => {
+    const days = new Set();
+    for (const task of tasks) {
+      if (task.due_date) days.add(task.due_date);
+    }
+    return days;
+  }, [tasks]);
+
+  const openIssueCount = issues?.totals?.open ?? 0;
   const healthy = health?.status === 'ok';
 
   return (
-    <div className="min-h-svh md:pl-60">
-      {/* Desktop sidebar — 240px fixed */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface/80 backdrop-blur md:flex">
-        <div className="flex items-center gap-2 px-4 py-5">
-          <span className="inline-flex size-9 items-center justify-center rounded-xl bg-accent/20 text-sm font-semibold text-accent-soft">
-            S
+    <div className="min-h-svh md:pl-[220px]">
+      {/* Left rail: 4 destinations + profile dock */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[220px] flex-col border-r border-white/[0.06] bg-[#0b0b10]/70 px-3 py-4 backdrop-blur-2xl md:flex">
+        <button
+          type="button"
+          onClick={() => navigate('workspace')}
+          className="flex items-center gap-2.5 rounded-2xl px-1 py-1 text-left"
+        >
+          <BrandEmblem className="size-9" />
+          <span>
+            <span className="block text-[15px] font-semibold leading-tight tracking-tight text-ink">
+              SILAN
+            </span>
+            <span className="block text-[10px] font-medium uppercase tracking-[0.16em] text-muted">
+              execution agent
+            </span>
           </span>
-          <div>
-            <p className="text-sm font-semibold tracking-wide text-ink">SILAN</p>
-            <p className="text-[11px] text-muted">task execution agent</p>
-          </div>
-        </div>
+        </button>
 
-        <nav className="flex-1 space-y-1 px-2">
+        <nav className="mt-6 space-y-1">
           {NAV.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -244,145 +364,206 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => navigate(item.id)}
-                className={`tap flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
+                className={`tap flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-[13px] transition-all duration-300 ${
                   active
-                    ? 'border border-line bg-raised text-ink'
-                    : 'border border-transparent text-muted hover:bg-raised/60 hover:text-body'
+                    ? 'border border-white/[0.09] bg-white/[0.06] text-ink shadow-[0_6px_18px_rgba(0,0,0,0.35)]'
+                    : 'border border-transparent text-muted hover:bg-white/[0.03] hover:text-body'
                 }`}
               >
                 <Icon className={`size-4 ${active ? 'text-accent-soft' : ''}`} aria-hidden="true" />
-                {item.label}
+                <span className="flex-1 text-left">{item.label}</span>
+                {item.badge && openIssueCount ? (
+                  <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9.5px] text-muted">
+                    {openIssueCount}
+                  </span>
+                ) : null}
               </button>
             );
           })}
         </nav>
 
-        <div className="space-y-2 px-4 py-4 text-[11px] text-muted">
-          <div className="flex items-center gap-1.5">
+        <div className="mt-auto space-y-2 pt-4">
+          <div className="flex items-center gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-1.5">
+            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent/30 to-amethyst/30 font-mono text-[10px] font-medium text-ink">
+              SP
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[11.5px] font-medium leading-tight text-ink">
+                S. Parthiban
+              </span>
+              <span className="block truncate font-mono text-[9.5px] text-muted">spidy</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('settings')}
+              aria-label="Open settings"
+              aria-current={tab === 'settings' ? 'page' : undefined}
+              className={`inline-flex size-8 items-center justify-center rounded-xl border transition-all duration-300 ${
+                tab === 'settings'
+                  ? 'border-amethyst/40 bg-amethyst/15 text-amethyst-soft'
+                  : 'border-white/[0.07] text-muted hover:border-white/20 hover:text-ink'
+              }`}
+            >
+              <SettingsIcon className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 px-1 font-mono text-[9px] text-muted">
             <Circle
-              className={`size-2 ${healthy ? 'fill-good text-good' : 'fill-bad text-bad'}`}
+              className={`size-1.5 ${healthy ? 'fill-good text-good' : 'fill-bad text-bad'}`}
               aria-hidden="true"
             />
-            {healthy ? 'backend connected' : 'backend offline'}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Database className="size-3" aria-hidden="true" />
-            <span className="truncate">{health?.model ?? 'gemini'}</span>
-          </div>
-          <div className="tabular-nums">
-            {tasks.filter((task) => task.status === 'pending').length} pending · {schedule.length} blocks
+            {healthy ? 'backend live' : 'backend offline'}
+            <span className="truncate text-line-strong">· {health?.model ?? 'gemini'}</span>
           </div>
         </div>
       </aside>
 
       <div className="flex min-h-svh flex-col">
         {/* Mobile top bar */}
-        <header className="pt-safe sticky top-0 z-20 flex items-center justify-between border-b border-line bg-canvas/85 px-4 py-3 backdrop-blur md:hidden">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex size-8 items-center justify-center rounded-lg bg-accent/20 text-xs font-semibold text-accent-soft">
-              S
+        <header className="pt-safe sticky top-0 z-20 flex items-center justify-between border-b border-white/[0.06] bg-[#09090c]/80 px-3 py-2.5 backdrop-blur-2xl md:hidden">
+          <button type="button" onClick={() => navigate('workspace')} className="flex items-center gap-2">
+            <BrandEmblem className="size-8" glow={false} />
+            <span className="text-left">
+              <span className="block text-[13px] font-semibold leading-tight tracking-tight text-ink">
+                SILAN
+              </span>
+              <span className="block font-mono text-[9px] text-muted">{date}</span>
             </span>
-            <div>
-              <p className="text-sm font-semibold text-ink">SILAN</p>
-              <p className="text-[10px] text-muted">{date}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-muted">
-            {healthy ? (
-              <Circle className="size-2 fill-good text-good" aria-hidden="true" />
-            ) : (
-              <WifiOff className="size-3.5 text-bad" aria-hidden="true" />
-            )}
+          </button>
+          <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted">
+            <Circle
+              className={`size-1.5 ${healthy ? 'fill-good text-good' : 'fill-bad text-bad'}`}
+              aria-hidden="true"
+            />
             {healthy ? 'live' : 'offline'}
+            <button
+              type="button"
+              onClick={() => navigate('settings')}
+              aria-label="Open settings"
+              className="ml-1 inline-flex size-8 items-center justify-center rounded-xl border border-white/[0.07] text-muted"
+            >
+              <SettingsIcon className="size-3.5" aria-hidden="true" />
+            </button>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-4 md:px-8 md:pb-10 md:pt-8">
+        {/* Centered executive column — never stretches across a wide monitor */}
+        <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-4 sm:px-6 sm:py-8 md:pb-8">
           {loadError ? (
             <div
               role="alert"
-              className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-bad/30 bg-bad/10 px-3 py-2 text-sm text-bad"
+              className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-bad/30 bg-bad/10 px-3 py-2 text-[12px] text-bad"
             >
               <span>{loadError}</span>
-              <button
-                type="button"
-                onClick={() => refresh()}
-                className="text-xs underline underline-offset-2"
-              >
+              <button type="button" onClick={() => refresh()} className="text-[11px] underline underline-offset-2">
                 retry
               </button>
             </div>
           ) : null}
 
           {loading ? (
-            <div className="flex min-h-[50vh] items-center justify-center text-sm text-muted">
+            <div className="flex min-h-[50vh] items-center justify-center text-[13px] text-muted">
               Loading your day…
             </div>
           ) : (
             <>
-              {tab === 'overview' ? (
-                <Overview
+              {tab === 'workspace' ? (
+                <Workspace
                   tasks={tasks}
                   schedule={schedule}
                   date={date}
-                  sending={sending}
-                  onSend={sendMessage}
-                  onTestCall={() => setTestCallSignal((value) => value + 1)}
-                  lastAgentMessage={lastAgentMessage}
-                  voice={voice}
-                  model={health?.model}
-                />
-              ) : null}
-
-              {tab === 'chat' ? (
-                <AgentChat
                   messages={messages}
                   sending={sending}
                   onSend={sendMessage}
                   voice={voice}
-                  language={language}
+                  model={health?.model}
+                  issues={issues}
+                  importedNumbers={importedNumbers}
+                  onOpenGitHub={() => navigate('github')}
+                  onTestCall={() => setTestCallSignal((value) => value + 1)}
+                  replyLanguage={replyLanguage}
                   tamilStyle={tamilStyle}
-                  onLanguageChange={changeLanguage}
+                  taskLanguage={taskLanguage}
+                  onReplyLanguageChange={changeReplyLanguage}
                   onTamilStyleChange={changeTamilStyle}
+                  onTaskLanguageChange={changeTaskLanguage}
                 />
               ) : null}
 
-              {tab === 'tasks' ? <TaskBoard tasks={tasks} onChanged={() => refresh({ quiet: true })} /> : null}
+              {tab === 'tasks' ? (
+                <TaskBoard
+                  tasks={tasks}
+                  onChanged={() => refresh({ quiet: true })}
+                  selectedDate={selectedDate}
+                  onSelectDate={selectDate}
+                  markers={datesWithTasks}
+                />
+              ) : null}
 
               {tab === 'planner' ? (
                 <DailyPlanner
                   schedule={schedule}
                   tasks={tasks}
                   date={date}
-                  onPlanDay={() => sendMessage('Plan my day.')}
+                  selectedDate={selectedDate}
+                  onSelectDate={selectDate}
+                  markers={datesWithTasks}
+                  onPlanDay={(day) => sendMessage(`Plan my day for ${day}.`)}
                   sending={sending}
                 />
               ) : null}
 
-              {tab === 'activity' ? (
-                <ActivityLog logs={logs} loading={logsLoading} onRefresh={loadLogs} />
+              {tab === 'github' ? (
+                <div className="flex flex-col gap-3">
+                  <header className="flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <h1 className="text-xl font-semibold tracking-tight text-ink">GitHub</h1>
+                      <p className="mt-0.5 text-[12px] text-muted">
+                        Live issues assigned to you. Every card opens the exact issue.
+                      </p>
+                    </div>
+                    <span className="rounded-full border border-good/25 bg-good/10 px-2.5 py-1 font-mono text-[11px] text-good">
+                      {openIssueCount} open
+                    </span>
+                  </header>
+                  <GitHubRail
+                    className="w-full"
+                    data={issues}
+                    query={issuesQuery}
+                    loading={issuesLoading}
+                    error={issuesError}
+                    importingRepo={importingRepo}
+                    importedNumbers={importedNumbers}
+                    note={issuesNote}
+                    onQueryChange={setIssuesQuery}
+                    onRefresh={loadIssues}
+                    onImport={importIssues}
+                  />
+                </div>
               ) : null}
 
               {tab === 'settings' ? (
                 <Settings
                   health={health}
                   voice={voice}
-                  language={language}
-                  tamilStyle={tamilStyle}
-                  onLanguageChange={changeLanguage}
-                  onTamilStyleChange={changeTamilStyle}
+                  logs={logs}
+                  logsLoading={logsLoading}
+                  onRefreshLogs={loadLogs}
                   onRefreshHealth={loadHealth}
-                  onGithubImport={importGithub}
+                  onGithubImport={importFromSettings}
+                  ttsPersona={ttsPersona}
+                  onTtsPersonaChange={changeTtsPersona}
                 />
               ) : null}
             </>
           )}
         </main>
 
-        {/* Mobile bottom navigation — 44px targets, safe-area aware */}
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur md:hidden">
+        {/* Mobile dock: 4 destinations + settings */}
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.07] bg-[#0b0b10]/85 backdrop-blur-2xl md:hidden">
           <ul className="flex items-stretch justify-between px-1 pt-1">
-            {NAV.map((item) => {
+            {[...NAV, { id: 'settings', label: 'Settings', icon: SettingsIcon }].map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
               return (
@@ -391,12 +572,17 @@ export default function App() {
                     type="button"
                     onClick={() => navigate(item.id)}
                     aria-current={active ? 'page' : undefined}
-                    className={`tap flex w-full flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] ${
+                    className={`tap relative flex w-full flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[9.5px] transition-colors duration-300 ${
                       active ? 'text-accent-soft' : 'text-muted'
                     }`}
                   >
-                    <Icon className="size-5" aria-hidden="true" />
+                    <Icon className="size-[18px]" aria-hidden="true" />
                     {item.label}
+                    {item.badge && openIssueCount ? (
+                      <span className="absolute right-2 top-0.5 font-mono text-[8px] text-good">
+                        {openIssueCount}
+                      </span>
+                    ) : null}
                   </button>
                 </li>
               );
@@ -405,11 +591,7 @@ export default function App() {
         </nav>
       </div>
 
-      <IncomingCallModal
-        testSignal={testCallSignal}
-        voice={voice}
-        onCompleteTask={completeFromCall}
-      />
+      <IncomingCallModal testSignal={testCallSignal} voice={voice} onCompleteTask={completeFromCall} />
     </div>
   );
 }

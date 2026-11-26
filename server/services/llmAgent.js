@@ -87,6 +87,26 @@ const TAMIL_REGISTERS = {
   },
 };
 
+const SCRIPT_PATTERNS = [
+  { language: 'ta', re: /[\u0B80-\u0BFF]/ },
+  { language: 'hi', re: /[\u0900-\u097F]/ },
+  { language: 'ml', re: /[\u0D00-\u0D7F]/ },
+  { language: 'te', re: /[\u0C00-\u0C7F]/ },
+];
+
+/**
+ * Which language the user actually wrote in — decided by script, not by guesswork.
+ * Latin script (including romanised "Tanglish") counts as English so an English
+ * prompt never draws a Tamil reply.
+ */
+export function detectMessageLanguage(message) {
+  const text = String(message ?? '');
+  for (const { language, re } of SCRIPT_PATTERNS) {
+    if (re.test(text)) return language;
+  }
+  return 'en';
+}
+
 function normalizeAgentOptions({ language, replyLanguage, tamilStyle, taskLanguage } = {}) {
   const requestedReply = replyLanguage === undefined || replyLanguage === null || replyLanguage === '' ? language : replyLanguage;
   const reply =
@@ -117,29 +137,50 @@ function normalizeAgentOptions({ language, replyLanguage, tamilStyle, taskLangua
   return { replyLanguage: reply, tamilStyle: style, taskLanguage: task };
 }
 
-/** Rules for the conversational reply ONLY. Stored data has its own block. */
-function replyLanguageInstruction(replyLanguage, tamilStyle) {
-  const tamilSelected = replyLanguage === 'ta';
-  const mayWriteTamil = tamilSelected || replyLanguage === 'auto';
+/**
+ * Rules for the conversational reply ONLY. Stored data has its own block.
+ * `resolved` is the language the reply must be written in — for 'auto' this is
+ * already detected from the user's message, so purity can be enforced directly.
+ */
+function replyLanguageInstruction(resolved, tamilStyle, wasAuto) {
+  const label = LANGUAGE_LABELS[resolved] ?? LANGUAGE_LABELS.en;
   const register = TAMIL_REGISTERS[tamilStyle];
+  const isTanglish = tamilStyle === 'tanglish';
 
   const lines = [
     '# Reply language and register (conversational text ONLY)',
-    `- Reply language: ${LANGUAGE_LABELS[replyLanguage] ?? LANGUAGE_LABELS.auto}.`,
-    '- This governs ONLY the words you say back to the user. It does NOT govern task titles, descriptions or schedule labels — those follow the stored-data language block below.',
-    '- If the reply language is "auto", detect the language and register the user just used and mirror it (Tamil, Hindi, Malayalam, Telugu or English). Default to English when unclear.',
-    '- Tool mechanics are never translated: tool names, JSON keys, enum values (high/medium/low, pending/completed, deep-work/balanced), task ids, and dueDate values (YYYY-MM-DD) stay exactly as the schema requires.',
+    `- Reply language: ${label}${wasAuto ? ' (auto-detected from the user\'s message)' : ''}.`,
+    '- HARD RULE — mirror the user exactly. This governs ONLY the words you say back; task titles, descriptions and schedule labels follow the stored-data block below.',
+    '- Never mix languages inside one reply. Write the whole reply in the language below, sentence after sentence.',
   ];
 
-  if (mayWriteTamil) {
+  if (resolved === 'en') {
+    lines.push(
+      '- The user wrote English, so reply in 100% natural, idiomatic English.',
+      '- NEVER insert Tamil, Tanglish, Hindi, Malayalam, Telugu, or transliterated filler. No "da", "na", "aama", "seri", "vanakkam" — not even as a greeting or a joke.',
+      '- Only proper nouns, product names, file paths and code identifiers may appear as foreign tokens.',
+    );
+  } else if (resolved === 'ta') {
+    lines.push(
+      '- The user wrote in Tamil, so reply fully in Tamil (தமிழ் script, never Romanised) in the register below.',
+      isTanglish
+        ? '- Tanglish register selected: Tamil sentence frame with natural English technical nouns is allowed and expected.'
+        : '- No English words, no Romanised Tamil and no English filler words. Only proper nouns and code identifiers may stay in Latin script.',
+    );
+  } else if (resolved === 'hi') {
+    lines.push('- The user wrote Hindi, so reply fully in natural Hindi (Devanagari). No English sentences and no Tamil/Tanglish.');
+  } else if (resolved === 'ml') {
+    lines.push('- The user wrote Malayalam, so reply fully in natural Malayalam (മലയാളം script). No English sentences.');
+  } else if (resolved === 'te') {
+    lines.push('- The user wrote Telugu, so reply fully in natural Telugu (తెలుగు script). No English sentences.');
+  }
+
+  if (resolved === 'ta') {
     lines.push(
       `# Tamil register for the reply: ${register.label}`,
       register.rule,
       '- This register applies to the reply text only. Never let slang, contractions or Tanglish into stored task data.',
     );
-    if (replyLanguage === 'auto') {
-      lines.push('- If the user writes English, answer in English instead of Tamil; the register only governs Tamil output.');
-    }
   }
 
   return lines.join('\n');
@@ -216,7 +257,8 @@ export function timeContext(now = new Date()) {
 }
 
 function systemInstruction({
-  replyLanguage = 'auto',
+  replyLanguage = 'en',
+  replyLanguageWasAuto = false,
   tamilStyle = 'colloquial',
   taskLanguage = 'en',
   now = new Date(),
@@ -230,7 +272,7 @@ function systemInstruction({
 - Resolve every relative date against these facts and always send dates as YYYY-MM-DD.
   "Tonight" = today. "This weekend" = the coming Saturday/Sunday. "Next week" = the Monday after ${t.date}.
 
-${replyLanguageInstruction(replyLanguage, tamilStyle)}
+${replyLanguageInstruction(replyLanguage, tamilStyle, replyLanguageWasAuto)}
 
 ${taskLanguageInstruction(taskLanguage)}
 
@@ -292,10 +334,17 @@ export async function runAgentTurn(userMessage, options = {}) {
   if (message.length > 4000) throw new AgentError('message must be 4000 characters or fewer', 400, 'VALIDATION_ERROR');
 
   const { replyLanguage, tamilStyle, taskLanguage } = normalizeAgentOptions(options);
+  // 'auto' is resolved from the user's own script here, not left to the model.
+  const resolvedLanguage = replyLanguage === 'auto' ? detectMessageLanguage(message) : replyLanguage;
   const ai = getClient();
   const contents = [{ role: 'user', parts: [{ text: message }] }];
   const toolCalls = [];
-  const instruction = systemInstruction({ replyLanguage, tamilStyle, taskLanguage });
+  const instruction = systemInstruction({
+    replyLanguage: resolvedLanguage,
+    replyLanguageWasAuto: replyLanguage === 'auto',
+    tamilStyle,
+    taskLanguage,
+  });
   let reply = '';
   let iterations = 0;
   let usedModel = MODEL_CHAIN[0];
@@ -418,6 +467,7 @@ export async function runAgentTurn(userMessage, options = {}) {
     model: usedModel,
     iterations,
     replyLanguage,
+    resolvedLanguage,
     tamilStyle,
     taskLanguage,
     language: replyLanguage, // legacy field kept for older clients
@@ -425,4 +475,12 @@ export async function runAgentTurn(userMessage, options = {}) {
 }
 
 export { MODEL_CHAIN, normalizeAgentOptions };
-export default { runAgentTurn, timeContext, AgentError, LANGUAGES, TAMIL_STYLES, TASK_LANGUAGES };
+export default {
+  runAgentTurn,
+  timeContext,
+  detectMessageLanguage,
+  AgentError,
+  LANGUAGES,
+  TAMIL_STYLES,
+  TASK_LANGUAGES,
+};

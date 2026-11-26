@@ -79,7 +79,26 @@ export const api = {
     }).finally(() => clearTimeout(timer));
   },
 
-  /** Live GitHub issues for the right-hand rail (not the sync endpoint). */
+  /** Natural neural speech as an MP3 blob (falls back to speechSynthesis client-side). */
+  tts: async ({ text, language = 'auto', voice = 'female' }) => {
+    const response = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, language, voice }),
+    });
+    if (!response.ok) {
+      let detail = null;
+      try {
+        detail = (await response.json())?.error;
+      } catch {
+        // non-JSON error body
+      }
+      throw new ApiError(detail ?? `Speech synthesis failed (${response.status})`, response.status, 'TTS_ERROR');
+    }
+    return response.blob();
+  },
+
+  /** Live GitHub issues for the GitHub view / rail (not the sync endpoint). */
   githubIssues: ({ repo, state = 'all' } = {}) => {
     const params = new URLSearchParams({ state });
     if (repo) params.set('repo', repo);

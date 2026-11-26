@@ -5,6 +5,7 @@ import cors from 'cors';
 import express from 'express';
 import agentRoutes from './routes/agentRoutes.js';
 import scheduleRoutes from './routes/scheduleRoutes.js';
+import ttsRoutes from './routes/ttsRoutes.js';
 import taskRoutes from './routes/taskRoutes.js';
 import { DB_PATH, db } from './db/database.js';
 import { MODEL_CHAIN } from './services/llmAgent.js';
@@ -43,6 +44,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/tasks', taskRoutes);
 app.use('/api', scheduleRoutes);
 app.use('/api', agentRoutes);
+app.use('/api', ttsRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: `No route for ${req.method} ${req.originalUrl}`, code: 'NOT_FOUND' });

@@ -2,27 +2,31 @@ import { useState } from 'react';
 import {
   Cpu,
   GitPullRequest,
+  History,
   KeyRound,
-  Languages,
   PlayCircle,
   RefreshCw,
+  SlidersHorizontal,
   Volume2,
   Waves,
 } from 'lucide-react';
+import ActivityLog from './ActivityLog.jsx';
+import { TTS_PERSONAS } from '../lib/languages.js';
 import { Badge, Card, ErrorBanner, SectionHeading, Spinner, Toggle } from './ui.jsx';
 import { relativeTime } from '../lib/ui.js';
-import { LANGUAGES, TAMIL_STYLES, needsTamilStyle } from '../lib/languages.js';
 
 export default function Settings({
   health,
   voice,
-  language,
-  tamilStyle,
-  onLanguageChange,
-  onTamilStyleChange,
+  logs = [],
+  logsLoading = false,
+  onRefreshLogs,
   onRefreshHealth,
   onGithubImport,
+  ttsPersona = 'female',
+  onTtsPersonaChange,
 }) {
+  const [section, setSection] = useState('preferences');
   const [repo, setRepo] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
@@ -46,64 +50,44 @@ export default function Settings({
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="text-2xl font-semibold text-ink">Settings</h1>
-        <p className="mt-1 text-sm text-muted">
+        <h1 className="text-xl font-semibold tracking-tight text-ink">Settings</h1>
+        <p className="mt-1 text-[12px] leading-5 text-muted">
           Voice, model and integrations. Secrets live only in <code className="text-body">server/.env</code>.
         </p>
       </header>
 
-      <Card className="p-4">
-        <SectionHeading
-          title="Language & Tamil register"
-          description="Controls the language the agent answers in, the language of new task titles, and what the mic listens for."
-          action={<Languages className="mt-1 size-4 text-accent-soft" aria-hidden="true" />}
-        />
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block">
-            <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Language</span>
-            <select
-              value={language}
-              onChange={(event) => onLanguageChange(event.target.value)}
-              className="w-full rounded-lg border border-line bg-surface px-2 py-2 text-sm text-body focus:border-accent/60 focus:outline-none"
+      <div className="inline-flex items-center gap-0.5 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-0.5">
+        {[
+          { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal },
+          { id: 'activity', label: 'Activity', icon: History },
+        ].map((option) => {
+          const Icon = option.icon;
+          const active = section === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => setSection(option.id)}
+              aria-pressed={active}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] transition-all duration-300 ${
+                active ? 'bg-white/[0.08] text-ink shadow-sm' : 'text-muted hover:text-body'
+              }`}
             >
-              {LANGUAGES.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label} — {option.hint}
-                </option>
-              ))}
-            </select>
-          </label>
+              <Icon className="size-3.5" aria-hidden="true" />
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
 
-          {needsTamilStyle(language) ? (
-            <label className="block">
-              <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Tamil style</span>
-              <select
-                value={tamilStyle}
-                onChange={(event) => onTamilStyleChange(event.target.value)}
-                className="w-full rounded-lg border border-line bg-surface px-2 py-2 text-sm text-body focus:border-accent/60 focus:outline-none"
-              >
-                {TAMIL_STYLES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label} — {option.hint}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-        </div>
-
-        <p className="mt-3 text-xs leading-5 text-muted">
-          {needsTamilStyle(language)
-            ? 'The register applies to every Tamil word the agent writes: replies, task titles and summaries. Dates and ids stay machine-valid.'
-            : 'Tamil style only applies when the language is Tamil or Auto. English, Hindi, Malayalam and Telugu replies never use it.'}
-        </p>
-      </Card>
-
+      {section === 'activity' ? (
+        <ActivityLog logs={logs} loading={logsLoading} onRefresh={onRefreshLogs} />
+      ) : (
+        <>
       <Card className="p-4">
         <SectionHeading
           title="Voice"
-          description="Browser-native speech. Nothing is uploaded to a speech vendor."
+          description="Natural neural speech from your own server, with the browser voice as an offline fallback."
           action={<Waves className="mt-1 size-4 text-accent-soft" aria-hidden="true" />}
         />
 
@@ -119,19 +103,19 @@ export default function Settings({
         <div className="mt-4 space-y-4">
           <Toggle
             label="Speak agent replies"
-            hint="Reads each answer aloud with the selected system voice."
+            hint="Reads each answer aloud with the selected neural voice."
             checked={voice.autoSpeak}
             onChange={voice.setAutoSpeak}
             disabled={!voice.ttsSupported}
           />
 
           <label className="block">
-            <span className="mb-1 block text-xs uppercase tracking-wide text-muted">System voice</span>
+            <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Offline fallback voice</span>
             <select
               value={voice.voiceName}
               onChange={(event) => voice.setVoiceName(event.target.value)}
               disabled={!voice.ttsSupported || voice.voices.length === 0}
-              className="w-full rounded-lg border border-line bg-surface px-2 py-2 text-sm text-body focus:border-accent/60 focus:outline-none disabled:opacity-50"
+              className="w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none disabled:opacity-50"
             >
               <option value="">Automatic</option>
               {voice.voices.map((candidate) => (
@@ -142,12 +126,34 @@ export default function Settings({
             </select>
           </label>
 
+          <label className="block">
+            <span className="mb-1 block text-xs uppercase tracking-wide text-muted">
+              Neural voice persona
+            </span>
+            <select
+              value={ttsPersona}
+              onChange={(event) => onTtsPersonaChange?.(event.target.value)}
+              className="w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+            >
+              {TTS_PERSONAS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label} — {option.hint}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[10.5px] leading-4 text-muted">
+              Natural neural speech from <code className="text-body">/api/tts</code>
+              (Pallavi / Valluvar for Tamil, Neerja / Prabhat for English). The browser voice is used
+              only when the server is unreachable.
+            </p>
+          </label>
+
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={!voice.ttsSupported}
               onClick={() => voice.speak('SILAN voice check. Your schedule is up to date.')}
-              className="tap inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-sm text-body hover:border-line-strong disabled:opacity-40"
+              className="tap inline-flex items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[12px] text-body transition-all duration-300 hover:border-white/20 hover:bg-white/[0.06] disabled:opacity-40"
             >
               <PlayCircle className="size-4" aria-hidden="true" />
               Test voice
@@ -156,7 +162,7 @@ export default function Settings({
               type="button"
               onClick={voice.stopSpeaking}
               disabled={!voice.speaking}
-              className="tap inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:text-body disabled:opacity-40"
+              className="tap inline-flex items-center gap-1.5 rounded-2xl border border-white/[0.08] px-3 py-1.5 text-[12px] text-muted transition-all duration-300 hover:text-ink disabled:opacity-40"
             >
               Stop speaking
             </button>
@@ -221,7 +227,7 @@ export default function Settings({
           <button
             type="button"
             onClick={onRefreshHealth}
-            className="tap inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-body"
+            className="tap inline-flex items-center gap-1.5 rounded-2xl border border-white/[0.08] px-2.5 py-1 text-[11px] text-muted transition-all duration-300 hover:text-ink"
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
             Recheck
@@ -250,12 +256,12 @@ export default function Settings({
             onChange={(event) => setRepo(event.target.value)}
             placeholder="owner/repo (optional)"
             aria-label="Repository to sync, owner/repo"
-            className="flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-body placeholder:text-line-strong focus:border-accent/60 focus:outline-none"
+            className="flex-1 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 font-mono text-[12px] text-body placeholder:text-line-strong transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
           />
           <button
             type="submit"
             disabled={busy}
-            className="tap inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-white hover:bg-accent-soft disabled:opacity-40"
+            className="tap inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-accent to-amber px-3 py-2 text-[12px] font-semibold text-[#1a120e] shadow-[0_6px_20px_rgba(224,122,95,0.3)] transition-all duration-300 hover:brightness-110 disabled:opacity-40 disabled:shadow-none"
           >
             {busy ? <Spinner className="size-4" /> : <GitPullRequest className="size-4" aria-hidden="true" />}
             {busy ? 'Syncing' : 'Sync GitHub Issues'}
@@ -308,6 +314,8 @@ export default function Settings({
           {voice.speaking ? 'Speaking now' : 'Idle'}
         </div>
       </Card>
+        </>
+      )}
     </div>
   );
 }

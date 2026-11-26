@@ -1,46 +1,82 @@
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: #09090b;
-  --color-surface: #111115;
-  --color-raised: #17171c;
-  --color-line: #27272a;
-  --color-line-strong: #3f3f46;
-  --color-ink: #f4f4f5;
-  --color-body: #d4d4d8;
-  --color-muted: #8b8b96;
-  --color-accent: #6366f1;
-  --color-accent-soft: #818cf8;
-  --color-good: #34d399;
-  --color-warn: #fbbf24;
-  --color-bad: #f87171;
+  /* Obsidian-charcoal canvas with layered translucent glass on top. */
+  --color-canvas: #09090c;
+  --color-surface: #121217;
+  --color-raised: #17171d;
+  --color-line: #232329;
+  --color-line-strong: #3a3a44;
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Warm editorial text, not blue-white. */
+  --color-ink: #f6f3ef;
+  --color-body: #d7d2cb;
+  --color-muted: #9a948d;
 
-  --animate-rise: rise 0.22s ease-out both;
-  --animate-ring: ring 1.6s ease-in-out infinite;
+  /* Terracotta + amber warmth, amethyst for intelligence accents. */
+  --color-accent: #e07a5f;
+  --color-accent-soft: #f0a184;
+  --color-terracotta: #e07a5f;
+  --color-amber: #f59e0b;
+  --color-amethyst: #8b5cf6;
+  --color-amethyst-soft: #a78bfa;
+
+  --color-good: #6fbf9a;
+  --color-warn: #f59e0b;
+  --color-bad: #e4657a;
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+
+  --animate-rise: rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-reveal: reveal 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-ring: ring 1.8s ease-in-out infinite;
+  --animate-sheen: sheen 6s ease-in-out infinite;
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(6px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+    filter: blur(0);
   }
 }
 
 @keyframes ring {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.45);
+    box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.5);
   }
   50% {
-    box-shadow: 0 0 0 14px rgba(99, 102, 241, 0);
+    box-shadow: 0 0 0 16px rgba(139, 92, 246, 0);
+  }
+}
+
+@keyframes sheen {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.85;
   }
 }
 
@@ -48,6 +84,7 @@
   html {
     color-scheme: dark;
     -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
   }
 
   body {
@@ -56,12 +93,16 @@
     background-color: var(--color-canvas);
     color: var(--color-body);
     font-family: var(--font-sans);
+    font-feature-settings: "ss01" 1, "cv11" 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* Warm terracotta and amethyst light bleeding through the glass. */
     background-image:
-      radial-gradient(60rem 40rem at 12% -10%, rgba(99, 102, 241, 0.09), transparent 60%),
-      radial-gradient(50rem 30rem at 88% 0%, rgba(52, 211, 153, 0.05), transparent 60%);
+      radial-gradient(48rem 32rem at 8% -12%, rgba(224, 122, 95, 0.12), transparent 62%),
+      radial-gradient(42rem 28rem at 92% -6%, rgba(139, 92, 246, 0.1), transparent 60%),
+      radial-gradient(46rem 30rem at 50% 108%, rgba(245, 158, 11, 0.05), transparent 65%);
     background-repeat: no-repeat;
+    background-attachment: fixed;
   }
 
   h1,
@@ -69,16 +110,16 @@
   h3 {
     color: var(--color-ink);
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.022em;
   }
 
   *:focus-visible {
-    outline: 2px solid var(--color-accent-soft);
+    outline: 2px solid var(--color-amethyst-soft);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: rgba(99, 102, 241, 0.35);
+    background: rgba(224, 122, 95, 0.3);
     color: #fff;
   }
 
@@ -89,10 +130,17 @@
     font: inherit;
   }
 
-  /* Thin, dark scrollbars (WebKit/Blink). */
+  /* Numbers, ids and timestamps line up in JetBrains Mono. */
+  time,
+  code,
+  kbd,
+  samp {
+    font-family: var(--font-mono);
+  }
+
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-line-strong) transparent;
+    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
   }
 
   ::-webkit-scrollbar {
@@ -105,29 +153,74 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background-color: #303036;
+    background-color: rgba(255, 255, 255, 0.14);
     border: 3px solid transparent;
     border-radius: 9999px;
     background-clip: content-box;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background-color: #45454f;
+    background-color: rgba(255, 255, 255, 0.24);
   }
 }
 
 @layer utilities {
-  /* iOS home-indicator / Android gesture bar clearance. */
+  /* The one glass recipe: translucent obsidian + hairline highlight + soft depth. */
+  .glass {
+    background-color: rgb(18 18 23 / 0.8);
+    backdrop-filter: blur(40px) saturate(140%);
+    -webkit-backdrop-filter: blur(40px) saturate(140%);
+    border: 1px solid rgb(255 255 255 / 0.08);
+    box-shadow:
+      0 12px 40px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  .glass-soft {
+    background-color: rgb(18 18 23 / 0.55);
+    backdrop-filter: blur(24px) saturate(130%);
+    -webkit-backdrop-filter: blur(24px) saturate(130%);
+    border: 1px solid rgb(255 255 255 / 0.06);
+  }
+
+  .glass-inset {
+    background-color: rgb(9 9 12 / 0.6);
+    border: 1px solid rgb(255 255 255 / 0.06);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  }
+
+  .glass-hover {
+    transition:
+      border-color 0.3s ease-out,
+      background-color 0.3s ease-out,
+      transform 0.3s ease-out,
+      box-shadow 0.3s ease-out;
+  }
+
+  .glass-hover:hover {
+    border-color: rgb(255 255 255 / 0.14);
+    background-color: rgb(22 22 28 / 0.85);
+    transform: translateY(-1px);
+  }
+
+  /* Warm-to-amethyst accent text for headings and the wordmark. */
+  .text-aurora {
+    background-image: linear-gradient(100deg, #f0a184 0%, #e07a5f 38%, #f59e0b 62%, #a78bfa 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .hairline {
+    border-color: rgb(255 255 255 / 0.08);
+  }
+
   .pb-safe {
     padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   .pt-safe {
     padding-top: env(safe-area-inset-top, 0px);
-  }
-
-  .mb-safe {
-    margin-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .no-scrollbar {

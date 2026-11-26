@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { CalendarClock, CalendarPlus, Coffee, ListChecks, Sparkles } from 'lucide-react';
 import { Card, EmptyState, SectionHeading, Spinner } from './ui.jsx';
+import QuickDateStrip from './QuickDateStrip.jsx';
 import { api } from '../lib/api.js';
 import { formatTimeSlot, googleCalendarUrl, minutesLabel, priorityMeta } from '../lib/ui.js';
 
@@ -12,10 +13,22 @@ function blockMinutes(slot) {
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
-export default function DailyPlanner({ schedule, tasks, date, onPlanDay, sending }) {
+export default function DailyPlanner({
+  schedule,
+  tasks,
+  date,
+  selectedDate = date,
+  onSelectDate,
+  markers,
+  onPlanDay,
+  sending,
+}) {
   const blocks = useMemo(
-    () => [...(schedule ?? [])].sort((a, b) => (a.time_slot < b.time_slot ? -1 : 1)),
-    [schedule],
+    () =>
+      [...(schedule ?? [])]
+        .filter((block) => !selectedDate || block.plan_date === selectedDate)
+        .sort((a, b) => (a.time_slot < b.time_slot ? -1 : 1)),
+    [schedule, selectedDate],
   );
 
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
@@ -31,18 +44,18 @@ export default function DailyPlanner({ schedule, tasks, date, onPlanDay, sending
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-ink">Daily planner</h1>
-          <p className="mt-1 text-sm text-muted">
-            {date} · {blocks.length} blocks · {minutesLabel(totalMinutes)} of focused work
+          <h1 className="text-xl font-semibold tracking-tight text-ink">Daily planner</h1>
+          <p className="mt-1 font-mono text-[11px] text-muted">
+            {selectedDate} · {blocks.length} blocks · {minutesLabel(totalMinutes)} of focused work
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={onPlanDay}
+            onClick={() => onPlanDay?.(selectedDate)}
             disabled={sending}
-            className="tap inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-soft disabled:opacity-40"
+            className="tap inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-br from-accent to-amber px-3 py-1.5 text-[12px] font-semibold text-[#1a120e] shadow-[0_6px_20px_rgba(224,122,95,0.32)] transition-all duration-300 hover:brightness-110 disabled:opacity-40 disabled:shadow-none"
           >
             {sending ? (
               <Spinner className="size-4" />
@@ -53,15 +66,22 @@ export default function DailyPlanner({ schedule, tasks, date, onPlanDay, sending
           </button>
 
           <a
-            href={api.icsUrl(date)}
-            download={`silan-${date}.ics`}
-            className="tap inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-body hover:border-line-strong"
+            href={api.icsUrl(selectedDate)}
+            download={`silan-${selectedDate}.ics`}
+            className="tap inline-flex items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[12px] text-body transition-all duration-300 hover:border-white/20 hover:bg-white/[0.06]"
           >
             <CalendarPlus className="size-4 text-accent-soft" aria-hidden="true" />
             Download .ics
           </a>
         </div>
       </header>
+
+      <QuickDateStrip
+        value={selectedDate}
+        onChange={(iso) => onSelectDate?.(iso)}
+        markers={markers}
+        className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-2 py-1.5"
+      />
 
       <Card className="p-4">
         <SectionHeading
@@ -78,9 +98,9 @@ export default function DailyPlanner({ schedule, tasks, date, onPlanDay, sending
             action={
               <button
                 type="button"
-                onClick={onPlanDay}
+                onClick={() => onPlanDay?.(selectedDate)}
                 disabled={sending}
-                className="tap mt-2 inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-sm text-body hover:border-line-strong disabled:opacity-40"
+                className="tap mt-2 inline-flex items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[12px] text-body transition-all duration-300 hover:border-white/20 disabled:opacity-40"
               >
                 <Sparkles className="size-4" aria-hidden="true" />
                 Plan my day
@@ -108,8 +128,10 @@ export default function DailyPlanner({ schedule, tasks, date, onPlanDay, sending
                     }`}
                   />
                   <div
-                    className={`rounded-xl border px-3 py-2 ${
-                      isBreak ? 'border-dashed border-line bg-transparent' : 'border-line bg-raised/60'
+                    className={`rounded-2xl border px-3 py-2 transition-all duration-300 ${
+                      isBreak
+                        ? 'border-dashed border-white/[0.07] bg-transparent'
+                        : 'border-white/[0.08] bg-white/[0.03] hover:border-white/[0.16] hover:bg-white/[0.05]'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -152,10 +174,10 @@ export default function DailyPlanner({ schedule, tasks, date, onPlanDay, sending
                     </div>
 
                     <div className="mt-1.5 flex items-center gap-2">
-                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-canvas">
+                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-black/40">
                         <div
                           className={`h-full rounded-full ${
-                            isBreak ? 'bg-line-strong' : task?.priority === 'high' ? 'bg-bad/70' : 'bg-accent/70'
+                            isBreak ? 'bg-line-strong' : task?.priority === 'high' ? 'bg-gradient-to-r from-accent to-bad/80' : 'bg-gradient-to-r from-amethyst/80 to-accent/70'
                           }`}
                           style={{ width: `${width}%` }}
                         />
