@@ -1,0 +1,103 @@
+import { History, RefreshCw } from 'lucide-react';
+import { Badge, Card, EmptyState, Spinner, ToolChip } from './ui.jsx';
+import { relativeTime, summarizeToolResult } from '../lib/ui.js';
+
+function statusOf(row) {
+  return row.toolResult?.status === 'error' ? 'error' : 'success';
+}
+
+export default function ActivityLog({ logs, loading, onRefresh }) {
+  return (
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-ink">Activity</h1>
+          <p className="mt-1 text-sm text-muted">
+            Every tool the agent executed, straight from the agent_logs table.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={loading}
+          className="tap inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-body hover:border-line-strong disabled:opacity-40"
+        >
+          {loading ? (
+            <Spinner className="size-4" />
+          ) : (
+            <RefreshCw className="size-4" aria-hidden="true" />
+          )}
+          Refresh
+        </button>
+      </header>
+
+      <Card className="overflow-hidden p-0">
+        {logs.length === 0 ? (
+          <div className="p-4">
+            <EmptyState
+              icon={History}
+              title={loading ? 'Loading history…' : 'No tool calls yet'}
+              hint="Send the agent a command and each validated tool run will be logged here."
+            />
+          </div>
+        ) : (
+          <>
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line text-[11px] uppercase tracking-wide text-muted">
+                  <tr>
+                    <th className="px-4 py-2 font-medium">When</th>
+                    <th className="px-4 py-2 font-medium">Tool</th>
+                    <th className="px-4 py-2 font-medium">Prompt</th>
+                    <th className="px-4 py-2 font-medium">Result</th>
+                    <th className="px-4 py-2 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line/70">
+                  {logs.map((row) => (
+                    <tr key={row.id} className="align-top">
+                      <td className="whitespace-nowrap px-4 py-2 text-xs text-muted">
+                        {relativeTime(row.created_at)}
+                      </td>
+                      <td className="px-4 py-2">
+                        <ToolChip name={row.tool_name} status={statusOf(row)} />
+                      </td>
+                      <td className="max-w-[18rem] px-4 py-2 text-xs text-body">
+                        <span className="line-clamp-2">{row.user_prompt}</span>
+                      </td>
+                      <td className="max-w-[16rem] px-4 py-2 font-mono text-[11px] text-muted">
+                        <span className="line-clamp-2">{summarizeToolResult(row.toolResult?.data ?? row.toolResult)}</span>
+                      </td>
+                      <td className="px-4 py-2">
+                        <Badge tone={statusOf(row) === 'error' ? 'bad' : 'good'}>
+                          {statusOf(row) === 'error' ? 'failed' : 'ok'}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile cards */}
+            <ul className="divide-y divide-line/70 md:hidden">
+              {logs.map((row) => (
+                <li key={row.id} className="space-y-2 px-3 py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <ToolChip name={row.tool_name} status={statusOf(row)} />
+                    <span className="text-[11px] text-line-strong">{relativeTime(row.created_at)}</span>
+                  </div>
+                  <p className="line-clamp-2 text-xs text-body">{row.user_prompt}</p>
+                  <p className="line-clamp-2 font-mono text-[11px] text-muted">
+                    {summarizeToolResult(row.toolResult?.data ?? row.toolResult)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Card>
+    </div>
+  );
+}

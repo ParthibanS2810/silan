@@ -1,0 +1,75 @@
+// Thin fetch layer over the Express backend. Everything is a relative /api/...
+// path so the Vite dev proxy (and any LAN/tunnel host) just works.
+export class ApiError extends Error {
+  constructor(message, status, code, detail) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+async function request(path, { method = 'GET', body, signal } = {}) {
+  const response = await fetch(path, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  });
+
+  const raw = await response.text();
+  let data = null;
+  if (raw) {
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      data = { error: raw.slice(0, 300) };
+    }
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      data?.error ?? `Request failed with ${response.status}`,
+      response.status,
+      data?.code,
+      data?.detail,
+    );
+  }
+  return data;
+}
+
+export const api = {
+  health: () => request('/api/health'),
+
+  listTasks: (status = 'all') => request(`/api/tasks?status=${encodeURIComponent(status)}`),
+  createTask: (payload) => request('/api/tasks', { method: 'POST', body: payload }),
+  updateTask: (id, changes) => request(`/api/tasks/${id}`, { method: 'PATCH', body: changes }),
+  completeTask: (id) => request(`/api/tasks/${id}/complete`, { method: 'POST' }),
+  deleteTask: (id) => request(`/api/tasks/${id}`, { method: 'DELETE' }),
+
+  getSchedule: (date) => request(`/api/schedule${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  icsUrl: (date) => `/api/schedule/export.ics${date ? `?date=${encodeURIComponent(date)}` : ''}`,
+
+  logs: (limit = 50) => request(`/api/logs?limit=${limit}`),
+
+  githubImport: (repo) => request('/api/integrations/github', { method: 'POST', body: { repo } }),
+
+  watchdog: () => request('/api/agent/watchdog'),
+
+  /**
+   * One agent turn. Intentionally has NO retry logic anywhere in the client:
+   * the backend executes tools (createTask, ...) while handling the request, so
+   * a silent retry could duplicate the user's tasks. Callers must surface
+   * failures to the user instead.
+   */
+  chat: (message) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 120_000);
+    return request('/api/agent/chat', {
+      method: 'POST',
+      body: { message },
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
+  },
+};
