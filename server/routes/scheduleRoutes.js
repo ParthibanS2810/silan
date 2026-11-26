@@ -6,6 +6,12 @@
 //   GET  /api/agent/watchdog
 import { Router } from 'express';
 import db from '../db/database.js';
+import {
+  GitHubApiError,
+  getAccount,
+  listIssues,
+  normalizeIssue,
+} from '../services/githubApi.js';
 import { normalizeDueDate, todayLocal } from '../tools/taskTools.js';
 
 const router = Router();
@@ -199,13 +205,34 @@ function priorityFromLabels(labels = []) {
   return 'medium';
 }
 
+const GITHUB_STATES = ['open', 'closed', 'all'];
+
+/** Map a GitHubApiError (or anything else) onto an HTTP response. */
+function githubFailure(res, error) {
+  if (error instanceof GitHubApiError) {
+    return res.status(error.status === 401 ? 401 : 502).json({
+      error: error.message,
+      code: error.code,
+      ...(error.detail ? { detail: error.detail } : {}),
+    });
+  }
+  console.error('[github] unexpected error:', error);
+  return res.status(502).json({ error: error.message, code: 'GITHUB_ERROR' });
+}
+
+/**
+ * Sync open GitHub issues into tasks.
+ * Body { repo?: "owner/repo" }. Without a repo, everything open and assigned to
+ * the GITHUB_PAT account is synced. Dedupe is by issue URL (source_ref) and,
+ * for rows imported before that column existed, by title.
+ */
 router.post('/integrations/github', async (req, res) => {
   const repo = String(req.body?.repo ?? req.query.repo ?? '').trim();
   const token = process.env.GITHUB_PAT;
 
-  if (!REPO_PATTERN.test(repo)) {
+  if (repo && !REPO_PATTERN.test(repo)) {
     return res.status(400).json({
-      error: 'repo must look like "owner/name"',
+      error: 'repo must look like "owner/name", or leave it empty to sync issues assigned to you',
       code: 'VALIDATION_ERROR',
     });
   }
@@ -217,31 +244,24 @@ router.post('/integrations/github', async (req, res) => {
   }
 
   try {
-    const response = await fetch(`https://api.github.com/repos/${repo}/issues?state=open&per_page=50`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'silan-agent',
-      },
-      signal: AbortSignal.timeout(10_000),
-    });
+    // Validates the PAT first, then lists one page of open issues.
+    const [account, listing] = await Promise.all([
+      getAccount(token),
+      listIssues({ token, repo: repo || null, state: 'open' }),
+    ]);
+    const issues = listing.issues;
 
-    if (!response.ok) {
-      const detail = (await response.text()).slice(0, 300);
-      return res.status(502).json({
-        error: `GitHub returned ${response.status}`,
-        detail,
-        code: 'GITHUB_ERROR',
-      });
-    }
-
-    const issues = (await response.json()).filter((issue) => !issue.pull_request);
-
-    const exists = db.prepare(`SELECT id FROM tasks WHERE source = 'github' AND title = ? LIMIT 1`);
+    const existsByRef = db.prepare(
+      `SELECT id FROM tasks WHERE source = 'github' AND source_ref = ? LIMIT 1`,
+    );
+    // Legacy rows (imported before source_ref existed) can only be matched by title.
+    const existsByLegacyTitle = db.prepare(
+      `SELECT id FROM tasks WHERE source = 'github' AND source_ref IS NULL AND title = ? LIMIT 1`,
+    );
+    const backfillRef = db.prepare('UPDATE tasks SET source_ref = ? WHERE id = ?');
     const insert = db.prepare(
-      `INSERT INTO tasks (title, description, priority, status, due_date, estimated_minutes, source, last_activity_at)
-       VALUES (?, ?, ?, 'pending', NULL, 60, 'github', CURRENT_TIMESTAMP)`,
+      `INSERT INTO tasks (title, description, priority, status, due_date, estimated_minutes, source, source_ref, last_activity_at)
+       VALUES (?, ?, ?, 'pending', NULL, 60, 'github', ?, CURRENT_TIMESTAMP)`,
     );
 
     const imported = [];
@@ -249,24 +269,103 @@ router.post('/integrations/github', async (req, res) => {
 
     const run = db.transaction(() => {
       for (const issue of issues) {
+        const url = issue.html_url ?? null;
         const title = `#${issue.number} ${String(issue.title ?? 'Untitled issue')}`.slice(0, 300);
-        if (exists.get(title)) {
+
+        const known = url ? existsByRef.get(url) : null;
+        const legacy = known ? null : existsByLegacyTitle.get(title);
+        if (known || legacy) {
+          // Adopt legacy rows so the next sync matches on URL alone.
+          if (!known && legacy && url) backfillRef.run(url, legacy.id);
           skipped += 1;
           continue;
         }
+
         const bodyText = issue.body ? String(issue.body).slice(0, 1500) : '';
-        const description = `${bodyText}${bodyText ? '\n\n' : ''}${issue.html_url ?? ''}`.slice(0, 2000);
-        const info = insert.run(title, description, priorityFromLabels(issue.labels));
-        imported.push({ id: Number(info.lastInsertRowid), title, url: issue.html_url ?? null });
+        const description = `${bodyText}${bodyText ? '\n\n' : ''}${url ?? ''}`.slice(0, 2000);
+        const info = insert.run(title, description, priorityFromLabels(issue.labels), url);
+        imported.push({
+          id: Number(info.lastInsertRowid),
+          title,
+          url,
+          repository: repo || (url ? url.split('/').slice(3, 5).join('/') : null),
+        });
       }
     });
     run();
 
-    res.status(imported.length ? 201 : 200).json({ repo, imported: imported.length, skipped, tasks: imported });
+    res.status(imported.length ? 201 : 200).json({
+      scope: repo ? 'repo' : 'assigned',
+      repo: repo || null,
+      account,
+      imported: imported.length,
+      skipped,
+      // Single page only: say so rather than pretending the list was exhaustive.
+      truncated: listing.truncated,
+      tasks: imported,
+    });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    const code = message.includes('timeout') || message.includes('aborted') ? 'GITHUB_TIMEOUT' : 'GITHUB_ERROR';
-    res.status(502).json({ error: message, code });
+    githubFailure(res, error);
+  }
+});
+
+/* --------------------- GitHub issue rail (read-only) ------------------ */
+
+/**
+ * GET /api/integrations/github/issues?repo=owner/name&state=open|closed|all
+ * Live issue list for the UI's GitHub rail: html_url, number, title, state,
+ * comment count and updated_at. No repo = everything assigned to the PAT user.
+ */
+router.get('/integrations/github/issues', async (req, res) => {
+  const repo = String(req.query.repo ?? '').trim();
+  const state = String(req.query.state ?? 'all').trim().toLowerCase();
+  const token = process.env.GITHUB_PAT;
+
+  if (repo && !REPO_PATTERN.test(repo)) {
+    return res.status(400).json({
+      error: 'repo must look like "owner/name", or omit it to list issues assigned to you',
+      code: 'VALIDATION_ERROR',
+    });
+  }
+  if (!GITHUB_STATES.includes(state)) {
+    return res.status(400).json({
+      error: `state must be one of: ${GITHUB_STATES.join(', ')}`,
+      code: 'VALIDATION_ERROR',
+    });
+  }
+  if (!token) {
+    return res.status(400).json({
+      error: 'GITHUB_PAT is not set on the server. Add it to server/.env and restart.',
+      code: 'MISSING_TOKEN',
+    });
+  }
+
+  try {
+    const [account, listing] = await Promise.all([
+      getAccount(token),
+      listIssues({ token, repo: repo || null, state }),
+    ]);
+
+    const issues = listing.issues
+      .map((issue) => normalizeIssue(issue, repo || null))
+      .sort((a, b) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')));
+
+    res.json({
+      scope: repo ? 'repo' : 'assigned',
+      repo: repo || null,
+      account,
+      state,
+      totals: {
+        issues: issues.length,
+        open: issues.filter((issue) => issue.state === 'open').length,
+        closed: issues.filter((issue) => issue.state === 'closed').length,
+        withComments: issues.filter((issue) => issue.comments > 0).length,
+      },
+      truncated: listing.truncated,
+      issues,
+    });
+  } catch (error) {
+    githubFailure(res, error);
   }
 });
 

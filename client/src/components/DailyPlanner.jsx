@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { CalendarClock, CalendarPlus, Coffee, ListChecks, Sparkles } from 'lucide-react';
 import { Card, EmptyState, SectionHeading, Spinner } from './ui.jsx';
 import { api } from '../lib/api.js';
-import { formatTimeSlot, minutesLabel, priorityMeta } from '../lib/ui.js';
+import { formatTimeSlot, googleCalendarUrl, minutesLabel, priorityMeta } from '../lib/ui.js';
 
 function blockMinutes(slot) {
   const [from, to] = String(slot ?? '').split('-');
@@ -127,9 +127,28 @@ export default function DailyPlanner({ schedule, tasks, date, onPlanDay, sending
                           {block.title}
                         </p>
                       </div>
-                      <span className="shrink-0 font-mono text-[11px] text-muted">
-                        {formatTimeSlot(block.time_slot)}
-                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span className="font-mono text-[11px] text-muted">
+                          {formatTimeSlot(block.time_slot)}
+                        </span>
+                        <a
+                          href={googleCalendarUrl({
+                            planDate: block.plan_date ?? date,
+                            timeSlot: block.time_slot,
+                            title: block.title,
+                            details: isBreak
+                              ? 'Break from the SILAN daily plan.'
+                              : `SILAN plan block${task ? ` · ${task.priority} priority` : ''}`,
+                          })}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Add ${block.title} to Google Calendar`}
+                          title="Add to Google Calendar"
+                          className="tap inline-flex items-center justify-center rounded-md border border-line px-1.5 text-muted transition-colors hover:border-accent/50 hover:text-accent-soft"
+                        >
+                          <CalendarPlus className="size-3.5" aria-hidden="true" />
+                        </a>
+                      </div>
                     </div>
 
                     <div className="mt-1.5 flex items-center gap-2">

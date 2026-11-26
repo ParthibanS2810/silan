@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BadgeCheck,
@@ -13,7 +13,7 @@ import {
   Timer,
 } from 'lucide-react';
 import { Card, EmptyState, SectionHeading, Spinner, ToolChip } from './ui.jsx';
-import { formatTimeSlot, greeting, longDate, metrics, minutesLabel } from '../lib/ui.js';
+import { formatTimeSlot, greeting, longDate, mergeText, metrics, minutesLabel } from '../lib/ui.js';
 
 const SUGGESTIONS = [
   'Finish project, study 2 hours, 3 PM meeting, submit assignment tomorrow. Plan my day.',
@@ -37,6 +37,8 @@ function MetricCard({ icon: Icon, label, value, hint, tone = 'text-ink' }) {
 
 export default function Overview({ tasks, schedule, date, sending, onSend, onTestCall, lastAgentMessage, voice, model }) {
   const [input, setInput] = useState('');
+  // Text typed before the mic opened, kept in front of the live transcript.
+  const prefixRef = useRef('');
   const stats = useMemo(() => metrics(tasks), [tasks]);
   const todayBlocks = useMemo(
     () => (schedule ?? []).filter((block) => block.plan_date === date),
@@ -51,8 +53,13 @@ export default function Overview({ tasks, schedule, date, sending, onSend, onTes
   };
 
   const startMic = () => {
-    voice.startListening((transcript) => {
-      setInput((current) => (current ? `${current} ${transcript}` : transcript));
+    prefixRef.current = input.trim();
+    voice.startListening({
+      onTranscriptChange: (live) => setInput(mergeText(prefixRef.current, live)),
+      onFinalTranscript: (transcript) => {
+        setInput(mergeText(prefixRef.current, transcript));
+        prefixRef.current = '';
+      },
     });
   };
 
@@ -127,7 +134,7 @@ export default function Overview({ tasks, schedule, date, sending, onSend, onTes
 
             {voice.listening ? (
               <p className="px-2 pb-1 text-xs text-accent-soft">
-                {voice.interim || 'Listening…'}
+                Listening… speak freely, the mic closes after 3.5s of silence.
               </p>
             ) : null}
 

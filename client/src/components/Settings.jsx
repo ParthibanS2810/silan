@@ -3,6 +3,7 @@ import {
   Cpu,
   GitPullRequest,
   KeyRound,
+  Languages,
   PlayCircle,
   RefreshCw,
   Volume2,
@@ -10,8 +11,18 @@ import {
 } from 'lucide-react';
 import { Badge, Card, ErrorBanner, SectionHeading, Spinner, Toggle } from './ui.jsx';
 import { relativeTime } from '../lib/ui.js';
+import { LANGUAGES, TAMIL_STYLES, needsTamilStyle } from '../lib/languages.js';
 
-export default function Settings({ health, voice, onRefreshHealth, onGithubImport }) {
+export default function Settings({
+  health,
+  voice,
+  language,
+  tamilStyle,
+  onLanguageChange,
+  onTamilStyleChange,
+  onRefreshHealth,
+  onGithubImport,
+}) {
   const [repo, setRepo] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
@@ -19,7 +30,7 @@ export default function Settings({ health, voice, onRefreshHealth, onGithubImpor
 
   const importIssues = async (event) => {
     event.preventDefault();
-    if (!repo.trim() || busy) return;
+    if (busy) return;
     setBusy(true);
     setError(null);
     setResult(null);
@@ -40,6 +51,54 @@ export default function Settings({ health, voice, onRefreshHealth, onGithubImpor
           Voice, model and integrations. Secrets live only in <code className="text-body">server/.env</code>.
         </p>
       </header>
+
+      <Card className="p-4">
+        <SectionHeading
+          title="Language & Tamil register"
+          description="Controls the language the agent answers in, the language of new task titles, and what the mic listens for."
+          action={<Languages className="mt-1 size-4 text-accent-soft" aria-hidden="true" />}
+        />
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Language</span>
+            <select
+              value={language}
+              onChange={(event) => onLanguageChange(event.target.value)}
+              className="w-full rounded-lg border border-line bg-surface px-2 py-2 text-sm text-body focus:border-accent/60 focus:outline-none"
+            >
+              {LANGUAGES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label} — {option.hint}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {needsTamilStyle(language) ? (
+            <label className="block">
+              <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Tamil style</span>
+              <select
+                value={tamilStyle}
+                onChange={(event) => onTamilStyleChange(event.target.value)}
+                className="w-full rounded-lg border border-line bg-surface px-2 py-2 text-sm text-body focus:border-accent/60 focus:outline-none"
+              >
+                {TAMIL_STYLES.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label} — {option.hint}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </div>
+
+        <p className="mt-3 text-xs leading-5 text-muted">
+          {needsTamilStyle(language)
+            ? 'The register applies to every Tamil word the agent writes: replies, task titles and summaries. Dates and ids stay machine-valid.'
+            : 'Tamil style only applies when the language is Tamil or Auto. English, Hindi, Malayalam and Telugu replies never use it.'}
+        </p>
+      </Card>
 
       <Card className="p-4">
         <SectionHeading
@@ -179,7 +238,7 @@ export default function Settings({ health, voice, onRefreshHealth, onGithubImpor
       <Card className="p-4">
         <SectionHeading
           title="GitHub issues"
-          description="Pull open issues from a repo into your task list as GitHub-sourced tasks."
+          description="Sync open issues into your task list. Leave the repo empty to sync everything assigned to your GITHUB_PAT account."
           action={<GitPullRequest className="mt-1 size-4 text-muted" aria-hidden="true" />}
         />
 
@@ -189,24 +248,42 @@ export default function Settings({ health, voice, onRefreshHealth, onGithubImpor
           <input
             value={repo}
             onChange={(event) => setRepo(event.target.value)}
-            placeholder="owner/repo"
+            placeholder="owner/repo (optional)"
+            aria-label="Repository to sync, owner/repo"
             className="flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-body placeholder:text-line-strong focus:border-accent/60 focus:outline-none"
           />
           <button
             type="submit"
-            disabled={busy || !repo.trim()}
+            disabled={busy}
             className="tap inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-white hover:bg-accent-soft disabled:opacity-40"
           >
             {busy ? <Spinner className="size-4" /> : <GitPullRequest className="size-4" aria-hidden="true" />}
-            {busy ? 'Importing' : 'Import issues'}
+            {busy ? 'Syncing' : 'Sync GitHub Issues'}
           </button>
         </form>
 
         {result ? (
-          <p className="mt-3 rounded-lg border border-good/30 bg-good/10 px-3 py-2 text-xs text-good">
-            Imported {result.imported} issue{result.imported === 1 ? '' : 's'} from {result.repo}
-            {result.skipped ? ` · skipped ${result.skipped} already imported` : ''}
-          </p>
+          <div className="mt-3 rounded-lg border border-good/30 bg-good/10 px-3 py-2 text-xs text-good">
+            <p>
+              Imported {result.imported} new issue{result.imported === 1 ? '' : 's'}
+              {result.scope === 'repo'
+                ? ` from ${result.repo}`
+                : ` assigned to @${result.account ?? 'you'}`}
+              {result.skipped ? ` · ${result.skipped} already synced` : ''}
+            </p>
+            {result.truncated ? (
+              <p className="mt-1 text-warn">Only the first 100 open issues were checked.</p>
+            ) : null}
+            {result.tasks?.length ? (
+              <ul className="mt-1 space-y-0.5 font-mono text-[11px] leading-4 opacity-80">
+                {result.tasks.slice(0, 5).map((task) => (
+                  <li key={task.id} className="truncate">
+                    #{task.id} {task.title}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
         ) : null}
 
         {!health?.githubPatConfigured ? (

@@ -63,13 +63,26 @@ export const api = {
    * a silent retry could duplicate the user's tasks. Callers must surface
    * failures to the user instead.
    */
-  chat: (message) => {
+  chat: (message, { language, replyLanguage, tamilStyle = 'colloquial', taskLanguage = 'en' } = {}) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 120_000);
     return request('/api/agent/chat', {
       method: 'POST',
-      body: { message },
+      body: {
+        message,
+        // Reply language and task language are independent by design.
+        replyLanguage: replyLanguage ?? language ?? 'auto',
+        tamilStyle,
+        taskLanguage,
+      },
       signal: controller.signal,
     }).finally(() => clearTimeout(timer));
+  },
+
+  /** Live GitHub issues for the right-hand rail (not the sync endpoint). */
+  githubIssues: ({ repo, state = 'all' } = {}) => {
+    const params = new URLSearchParams({ state });
+    if (repo) params.set('repo', repo);
+    return request(`/api/integrations/github/issues?${params.toString()}`);
   },
 };

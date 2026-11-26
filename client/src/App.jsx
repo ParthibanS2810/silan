@@ -19,6 +19,14 @@ import Settings from './components/Settings.jsx';
 import TaskBoard from './components/TaskBoard.jsx';
 import { useVoice } from './hooks/useVoice.js';
 import { api } from './lib/api.js';
+import {
+  loadLanguage,
+  loadTamilStyle,
+  normalizeLanguage,
+  normalizeTamilStyle,
+  saveLanguage,
+  saveTamilStyle,
+} from './lib/languages.js';
 import { todayISO } from './lib/ui.js';
 
 const NAV = [
@@ -56,15 +64,30 @@ export default function App() {
   const [logs, setLogs] = useState([]);
   const [logsLoading, setLogsLoading] = useState(false);
   const [testCallSignal, setTestCallSignal] = useState(0);
+  const [language, setLanguage] = useState(loadLanguage);
+  const [tamilStyle, setTamilStyle] = useState(loadTamilStyle);
 
   const sendingRef = useRef(false);
-  const voice = useVoice();
+  // The speech engine follows the selected language for STT and TTS voice choice.
+  const voice = useVoice({ language });
 
   // Hash routing keeps views deep-linkable and gives Android/iOS back a target.
   useEffect(() => {
     const onHashChange = () => setTab(tabFromHash());
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const changeLanguage = useCallback((value) => {
+    const next = normalizeLanguage(value);
+    setLanguage(next);
+    saveLanguage(next);
+  }, []);
+
+  const changeTamilStyle = useCallback((value) => {
+    const next = normalizeTamilStyle(value);
+    setTamilStyle(next);
+    saveTamilStyle(next);
   }, []);
 
   const navigate = useCallback((id) => {
@@ -132,7 +155,7 @@ export default function App() {
       setMessages((current) => [...current, { id: newId(), role: 'user', text, at: new Date().toISOString() }]);
 
       try {
-        const data = await api.chat(text);
+        const data = await api.chat(text, { language, tamilStyle });
         setMessages((current) => [
           ...current,
           {
@@ -169,7 +192,7 @@ export default function App() {
         setSending(false);
       }
     },
-    [voice],
+    [voice, language, tamilStyle],
   );
 
   const completeFromCall = useCallback(
@@ -312,7 +335,16 @@ export default function App() {
               ) : null}
 
               {tab === 'chat' ? (
-                <AgentChat messages={messages} sending={sending} onSend={sendMessage} voice={voice} />
+                <AgentChat
+                  messages={messages}
+                  sending={sending}
+                  onSend={sendMessage}
+                  voice={voice}
+                  language={language}
+                  tamilStyle={tamilStyle}
+                  onLanguageChange={changeLanguage}
+                  onTamilStyleChange={changeTamilStyle}
+                />
               ) : null}
 
               {tab === 'tasks' ? <TaskBoard tasks={tasks} onChanged={() => refresh({ quiet: true })} /> : null}
@@ -335,6 +367,10 @@ export default function App() {
                 <Settings
                   health={health}
                   voice={voice}
+                  language={language}
+                  tamilStyle={tamilStyle}
+                  onLanguageChange={changeLanguage}
+                  onTamilStyleChange={changeTamilStyle}
                   onRefreshHealth={loadHealth}
                   onGithubImport={importGithub}
                 />

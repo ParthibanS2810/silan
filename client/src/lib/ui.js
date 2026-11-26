@@ -125,6 +125,42 @@ export function metrics(tasks) {
   };
 }
 
+/** Join typed text with a live transcript without doubling spaces. */
+export function mergeText(prefix, next) {
+  const head = String(prefix ?? '').trim();
+  const tail = String(next ?? '').trim();
+  if (!head) return tail;
+  if (!tail) return head;
+  return `${head} ${tail}`;
+}
+
+/** `2026-11-26` + `09:00` -> `20261126T090000` (floating local, Google's TEMPLATE format). */
+function compactDateTime(date, clock) {
+  const [year, month, day] = String(date).split('-');
+  const [hours, minutes] = String(clock).split(':');
+  return `${year}${month}${day}T${hours}${minutes}00`;
+}
+
+/**
+ * Deep link that opens Google Calendar's "new event" form pre-filled from a
+ * schedule block. Times are floating local time, so Google places the event in
+ * the user's own calendar timezone.
+ */
+export function googleCalendarUrl({ planDate, timeSlot, title, details = '' }) {
+  const [from, to] = String(timeSlot ?? '').split('-');
+  if (!planDate || !from || !to) return null;
+
+  const dates = `${compactDateTime(planDate, from)}/${compactDateTime(planDate, to)}`;
+  const query = [
+    'action=TEMPLATE',
+    `text=${encodeURIComponent(String(title ?? 'SILAN block'))}`,
+    `dates=${encodeURIComponent(dates)}`,
+    `details=${encodeURIComponent(String(details ?? ''))}`,
+  ].join('&');
+
+  return `https://calendar.google.com/calendar/render?${query}`;
+}
+
 /** One-tap WhatsApp status text for a task board snapshot. */
 export function statusSummary(tasks) {
   const pending = tasks

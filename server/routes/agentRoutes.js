@@ -1,5 +1,6 @@
 // Agent + audit surface. Mounted by index.js as: app.use('/api', agentRoutes)
-//   POST /api/agent/chat  { message } -> { reply, toolCalls, tasks, schedule }
+//   POST /api/agent/chat  { message, replyLanguage?, tamilStyle?, taskLanguage? }
+//        -> { reply, toolCalls, tasks, schedule }
 //   GET  /api/logs        -> latest 50 agent_logs rows
 import { Router } from 'express';
 import db from '../db/database.js';
@@ -19,10 +20,31 @@ function currentState() {
 
 router.post('/agent/chat', async (req, res) => {
   try {
-    const { reply, toolCalls, provider, model } = await runAgentTurn(req.body?.message);
+    const payload = req.body ?? {};
+    const { reply, toolCalls, provider, model, replyLanguage, tamilStyle, taskLanguage } = await runAgentTurn(
+      payload.message,
+      {
+        // `language` is the pre-Stage-6 field name; keep accepting it.
+        replyLanguage: payload.replyLanguage ?? payload.language,
+        tamilStyle: payload.tamilStyle,
+        taskLanguage: payload.taskLanguage,
+      },
+    );
     const { date, tasks, schedule } = currentState();
 
-    res.json({ reply, toolCalls, tasks, schedule, provider, model, date });
+    res.json({
+      reply,
+      toolCalls,
+      tasks,
+      schedule,
+      provider,
+      model,
+      date,
+      replyLanguage,
+      tamilStyle,
+      taskLanguage,
+      language: replyLanguage,
+    });
   } catch (error) {
     if (error instanceof AgentError) {
       return res.status(error.status).json({ error: error.message, code: error.code });

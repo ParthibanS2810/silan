@@ -3,26 +3,13 @@
 // statement through: only these fixed, parameterized queries exist.
 import { Type } from '@google/genai';
 import db from '../db/database.js';
+import { ToolNotFoundError, ToolValidationError } from './toolErrors.js';
+import { checkGitHubIssues, checkGitHubIssuesDeclaration } from './githubTools.js';
 
 /* ------------------------------- errors -------------------------------- */
 
-export class ToolValidationError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = 'ToolValidationError';
-    this.code = 'VALIDATION_ERROR';
-    this.status = 400;
-  }
-}
-
-export class ToolNotFoundError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = 'ToolNotFoundError';
-    this.code = 'NOT_FOUND';
-    this.status = 404;
-  }
-}
+// Re-exported so existing imports from taskTools keep working.
+export { ToolNotFoundError, ToolValidationError };
 
 /* ----------------------------- primitives ------------------------------ */
 
@@ -499,6 +486,7 @@ export function getProductivitySummary() {
 /* --------------------------- registry / LLM --------------------------- */
 
 export const toolHandlers = {
+  checkGitHubIssues,
   createTask,
   getTasks,
   updateTask,
@@ -614,6 +602,7 @@ export const taskToolDeclarations = [
       },
     },
   },
+  checkGitHubIssuesDeclaration,
   {
     name: 'getProductivitySummary',
     description:
@@ -629,13 +618,14 @@ export const silanTools = [{ functionDeclarations: taskToolDeclarations }];
  * Run one tool call by name with validated args.
  * Never throws: the LLM gets an error payload it can recover from.
  */
-export function executeTool(name, args = {}) {
+export async function executeTool(name, args = {}) {
   const handler = toolHandlers[name];
   if (!handler) {
     return { name, status: 'error', data: { error: `Unknown tool "${name}"`, code: 'UNKNOWN_TOOL' } };
   }
   try {
-    const data = handler(args ?? {});
+    // Local tools are synchronous; GitHub tools return promises.
+    const data = await handler(args ?? {});
     return { name, status: 'success', data };
   } catch (error) {
     const known = error instanceof ToolValidationError || error instanceof ToolNotFoundError;

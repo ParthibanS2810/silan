@@ -11,7 +11,8 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { Card, EmptyState, ToolChip } from './ui.jsx';
-import { relativeTime } from '../lib/ui.js';
+import { mergeText, relativeTime } from '../lib/ui.js';
+import { LANGUAGES, TAMIL_STYLES, languageLabel, needsTamilStyle, tamilStyleLabel } from '../lib/languages.js';
 
 const EXAMPLES = [
   'Add a high-priority task to finish the landing page tonight.',
@@ -35,9 +36,20 @@ function ToolList({ toolCalls }) {
   );
 }
 
-export default function AgentChat({ messages, sending, onSend, voice }) {
+export default function AgentChat({
+  messages,
+  sending,
+  onSend,
+  voice,
+  language = 'auto',
+  tamilStyle = 'colloquial',
+  onLanguageChange,
+  onTamilStyleChange,
+}) {
   const [input, setInput] = useState('');
   const feedRef = useRef(null);
+  // Whatever was typed before the mic opened is preserved as a prefix.
+  const prefixRef = useRef('');
 
   useEffect(() => {
     const node = feedRef.current;
@@ -53,8 +65,14 @@ export default function AgentChat({ messages, sending, onSend, voice }) {
   };
 
   const startMic = () => {
-    voice.startListening((transcript) => {
-      setInput((current) => (current ? `${current} ${transcript}` : transcript));
+    prefixRef.current = input.trim();
+    voice.startListening({
+      // Every partial word lands in the textarea immediately — no flicker.
+      onTranscriptChange: (live) => setInput(mergeText(prefixRef.current, live)),
+      onFinalTranscript: (transcript) => {
+        setInput(mergeText(prefixRef.current, transcript));
+        prefixRef.current = '';
+      },
     });
   };
 
@@ -68,7 +86,39 @@ export default function AgentChat({ messages, sending, onSend, voice }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={language}
+            onChange={(event) => onLanguageChange?.(event.target.value)}
+            disabled={sending}
+            aria-label="Reply language"
+            title="Language the agent replies in and writes task titles in"
+            className="tap rounded-lg border border-line bg-surface px-2 py-1.5 text-xs text-body focus:border-accent/60 focus:outline-none disabled:opacity-50"
+          >
+            {LANGUAGES.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+
+          {needsTamilStyle(language) ? (
+            <select
+              value={tamilStyle}
+              onChange={(event) => onTamilStyleChange?.(event.target.value)}
+              disabled={sending}
+              aria-label="Tamil style"
+              title="Tamil register used for replies and task titles"
+              className="tap rounded-lg border border-line bg-surface px-2 py-1.5 text-xs text-body focus:border-accent/60 focus:outline-none disabled:opacity-50"
+            >
+              {TAMIL_STYLES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          ) : null}
+
           {voice.ttsSupported ? (
             <button
               type="button"
@@ -187,7 +237,9 @@ export default function AgentChat({ messages, sending, onSend, voice }) {
             />
 
             {voice.listening ? (
-              <p className="px-2 pb-1 text-xs text-accent-soft">{voice.interim || 'Listening…'}</p>
+              <p className="px-2 pb-1 text-xs text-accent-soft">
+                Listening… speak freely, the mic closes after 3.5s of silence.
+              </p>
             ) : null}
             {voice.sttError ? <p className="px-2 pb-1 text-xs text-warn">{voice.sttError}</p> : null}
 
@@ -237,8 +289,10 @@ export default function AgentChat({ messages, sending, onSend, voice }) {
           </div>
 
           <p className="mt-2 px-1 text-[11px] leading-4 text-line-strong">
-            One request at a time. SILAN never retries a command automatically — if a turn fails,
-            check the task list before sending it again, because tools may already have run.
+            {languageLabel(language)}
+            {needsTamilStyle(language) ? ` · ${tamilStyleLabel(tamilStyle)}` : ''} · One request at a
+            time. SILAN never retries a command automatically — if a turn fails, check the task list
+            before sending it again, because tools may already have run.
           </p>
         </div>
       </Card>

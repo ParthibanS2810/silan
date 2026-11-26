@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { languageCode } from '../lib/languages.js';
 
 // Browser-native voice: no API keys, no paid STT/TTS.
 const SpeechRecognitionImpl =
@@ -54,10 +55,12 @@ function messageForRecognitionError(code) {
   }
 }
 
-function pickDefaultVoice(voices) {
+/** Prefer a voice that actually speaks the selected language. */
+function pickVoiceForLanguage(voices, bcp47) {
+  const prefix = String(bcp47 ?? '').split('-')[0].toLowerCase();
   return (
-    voices.find((voice) => /^en-IN/i.test(voice.lang)) ||
-    voices.find((voice) => /^en-GB/i.test(voice.lang)) ||
+    voices.find((voice) => voice.lang?.toLowerCase() === String(bcp47).toLowerCase()) ||
+    voices.find((voice) => voice.lang?.toLowerCase().startsWith(prefix)) ||
     voices.find((voice) => /^en/i.test(voice.lang)) ||
     voices[0] ||
     null
@@ -85,9 +88,12 @@ function joinTranscript(first, second) {
  * On browsers without recognition (notably iOS Safari) `sttSupported` is false
  * so callers can hide the mic while keeping TTS and typing fully usable.
  */
-export function useVoice({ onFinalTranscript } = {}) {
+export function useVoice({ onFinalTranscript, onTranscriptChange, language = 'auto' } = {}) {
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
+  // Finals + interim for the whole session. Kept after the mic stops so callers
+  // can render it without ever flashing an empty box.
+  const [liveTranscript, setLiveTranscript] = useState('');
   const [sttError, setSttError] = useState(null);
   const [speaking, setSpeaking] = useState(false);
   const [voices, setVoices] = useState([]);
@@ -97,9 +103,12 @@ export function useVoice({ onFinalTranscript } = {}) {
   const recognitionRef = useRef(null);
   const callbackRef = useRef(onFinalTranscript);
   const sessionCallbackRef = useRef(null);
+  const changeCallbackRef = useRef(onTranscriptChange);
+  const sessionChangeCallbackRef = useRef(null);
   const voiceNameRef = useRef(voiceName);
   const voicesRef = useRef(voices);
   const autoSpeakRef = useRef(autoSpeak);
+  const languageRef = useRef(language);
 
   // Session state for the recognition loop.
   const finalBufferRef = useRef('');
@@ -116,10 +125,12 @@ export function useVoice({ onFinalTranscript } = {}) {
   // refs during render.
   useEffect(() => {
     callbackRef.current = onFinalTranscript;
+    changeCallbackRef.current = onTranscriptChange;
     voiceNameRef.current = voiceName;
     voicesRef.current = voices;
     autoSpeakRef.current = autoSpeak;
-  }, [onFinalTranscript, voiceName, voices, autoSpeak]);
+    languageRef.current = language;
+  }, [onFinalTranscript, onTranscriptChange, voiceName, voices, autoSpeak, language]);
 
   const sttSupported = Boolean(SpeechRecognitionImpl);
   const ttsSupported = Boolean(SynthesisImpl);
@@ -128,15 +139,8 @@ export function useVoice({ onFinalTranscript } = {}) {
     if (!SynthesisImpl) return undefined;
 
     const load = () => {
-      const list = SynthesisImpl.getVoices() ?? [];
-      setVoices(list);
-      if (!voiceNameRef.current && list.length) {
-        const preferred = pickDefaultVoice(list);
-        if (preferred) {
-          setVoiceNameState(preferred.name);
-          voiceNameRef.current = preferred.name;
-        }
-      }
+      // Keep "" (Automatic) so speak() can match the selected language.
+      setVoices(SynthesisImpl.getVoices() ?? []);
     };
 
     load();
@@ -176,7 +180,11 @@ export function useVoice({ onFinalTranscript } = {}) {
     silenceTimerRef.current = null;
   }, []);
 
-  /** Hand the accumulated finals + latest interim to the caller, once. */
+  /**
+   * Hand the accumulated finals + latest interim to the caller, once.
+   * `liveTranscript` is deliberately NOT cleared: the caller's input already
+   * shows this exact text and anything else would blank the box on stop.
+   */
   const commitTranscript = useCallback(() => {
     const transcript = joinTranscript(finalBufferRef.current, interimRef.current);
 
@@ -184,6 +192,7 @@ export function useVoice({ onFinalTranscript } = {}) {
     interimRef.current = '';
     lastFinalIndexRef.current = -1;
     setInterim('');
+    if (transcript) setLiveTranscript(transcript);
 
     if (transcript) (sessionCallbackRef.current ?? callbackRef.current)?.(transcript);
     return transcript;
@@ -204,6 +213,8 @@ export function useVoice({ onFinalTranscript } = {}) {
     }
     setListening(false);
     commitTranscript();
+    sessionCallbackRef.current = null;
+    sessionChangeCallbackRef.current = null;
   }, [clearSilenceTimer, commitTranscript]);
 
   /** Any speech restarts the silence window. */
@@ -220,7 +231,8 @@ export function useVoice({ onFinalTranscript } = {}) {
     if (recognitionRef.current) return recognitionRef.current;
 
     const recognition = new SpeechRecognitionImpl();
-    recognition.lang = navigator.language?.toLowerCase().startsWith('ta') ? navigator.language : 'en-IN';
+    // Overridden per start from the selected language (see startListening).
+    recognition.lang = languageCode(languageRef.current);
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
@@ -254,8 +266,12 @@ export function useVoice({ onFinalTranscript } = {}) {
         }
       }
 
+      const live = joinTranscript(finalBufferRef.current, interimText);
       interimRef.current = interimText;
       setInterim(interimText);
+      setLiveTranscript(live);
+      // Push every update so the composer's input mirrors speech live.
+      (sessionChangeCallbackRef.current ?? changeCallbackRef.current)?.(live);
       armSilenceTimer();
     };
 
@@ -316,7 +332,7 @@ export function useVoice({ onFinalTranscript } = {}) {
   }, [finishSession]);
 
   const startListening = useCallback(
-    (onFinal) => {
+    (options) => {
       if (!SpeechRecognitionImpl) {
         setSttError('This browser cannot listen. Use the keyboard and the mic-free fallback.');
         return;
@@ -324,8 +340,12 @@ export function useVoice({ onFinalTranscript } = {}) {
       // Already listening: the button is in "stop" mode, ignore double taps.
       if (activeRef.current) return;
 
-      // A composer can route its own transcript without re-creating the hook.
-      sessionCallbackRef.current = typeof onFinal === 'function' ? onFinal : null;
+      // Accept a bare callback (legacy) or { onFinalTranscript, onTranscriptChange }
+      // so a composer can stream live words into its own input.
+      const finalHandler = typeof options === 'function' ? options : options?.onFinalTranscript;
+      const changeHandler = typeof options === 'function' ? null : options?.onTranscriptChange;
+      sessionCallbackRef.current = typeof finalHandler === 'function' ? finalHandler : null;
+      sessionChangeCallbackRef.current = typeof changeHandler === 'function' ? changeHandler : null;
 
       finalBufferRef.current = '';
       interimRef.current = '';
@@ -335,8 +355,10 @@ export function useVoice({ onFinalTranscript } = {}) {
       manualStopRef.current = false;
       setSttError(null);
       setInterim('');
+      setLiveTranscript('');
 
       const recognition = ensureRecognition();
+      recognition.lang = options?.lang ?? languageCode(languageRef.current);
       activeRef.current = true;
 
       try {
@@ -362,8 +384,11 @@ export function useVoice({ onFinalTranscript } = {}) {
 
     SynthesisImpl.cancel();
     const utterance = new SpeechSynthesisUtterance(clean);
-    const voice = voicesRef.current.find((candidate) => candidate.name === voiceNameRef.current);
+    const explicit = voicesRef.current.find((candidate) => candidate.name === voiceNameRef.current);
+    const voice = explicit ?? pickVoiceForLanguage(voicesRef.current, languageCode(languageRef.current));
     if (voice) utterance.voice = voice;
+    // Keep the utterance language aligned with the chosen voice.
+    utterance.lang = voice?.lang ?? languageCode(languageRef.current);
     utterance.rate = 1.02;
     utterance.pitch = 1;
     utterance.volume = 1;
@@ -385,6 +410,7 @@ export function useVoice({ onFinalTranscript } = {}) {
       ttsSupported,
       listening,
       interim,
+      liveTranscript,
       sttError,
       speaking,
       voices,
@@ -403,6 +429,7 @@ export function useVoice({ onFinalTranscript } = {}) {
       ttsSupported,
       listening,
       interim,
+      liveTranscript,
       sttError,
       speaking,
       voices,

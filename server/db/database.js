@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   due_date TEXT,
   estimated_minutes INTEGER DEFAULT 60,
   source TEXT DEFAULT 'manual',
+  source_ref TEXT,
   last_activity_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -63,10 +64,18 @@ CREATE INDEX IF NOT EXISTS idx_logs_created_at ON agent_logs(created_at);
  * last_activity_at. CREATE TABLE IF NOT EXISTS does not add columns to an
  * existing table, so check and patch the one column the watchdog depends on.
  */
-const taskColumns = db.prepare('PRAGMA table_info(tasks)').all();
-if (!taskColumns.some((column) => column.name === 'last_activity_at')) {
-  db.exec('ALTER TABLE tasks ADD COLUMN last_activity_at DATETIME');
-  db.exec('UPDATE tasks SET last_activity_at = COALESCE(updated_at, CURRENT_TIMESTAMP)');
+function ensureTaskColumn(name, ddl, backfill) {
+  const columns = db.prepare('PRAGMA table_info(tasks)').all();
+  if (columns.some((column) => column.name === name)) return false;
+  db.exec(`ALTER TABLE tasks ADD COLUMN ${ddl}`);
+  if (backfill) db.exec(backfill);
+  return true;
 }
+
+ensureTaskColumn('last_activity_at', 'last_activity_at DATETIME', 'UPDATE tasks SET last_activity_at = COALESCE(updated_at, CURRENT_TIMESTAMP)');
+// GitHub issue URL, so re-syncing an issue can never insert a second task.
+ensureTaskColumn('source_ref', 'source_ref TEXT');
+
+db.exec('CREATE INDEX IF NOT EXISTS idx_tasks_source_ref ON tasks(source, source_ref)');
 
 export default db;
