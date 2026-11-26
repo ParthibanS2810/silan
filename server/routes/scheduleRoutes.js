@@ -23,31 +23,36 @@ function blocksFor(date) {
     .all(date);
 }
 
+/** Current schedule state for a date — shared by GET /api/schedule and the agent routes. */
+export function fetchSchedule(date) {
+  const planDate = resolveDate(date);
+  const blocks = blocksFor(planDate);
+  const scheduledMinutes = blocks
+    .filter((block) => block.block_type === 'task')
+    .reduce((total, block) => total + slotMinutes(block.time_slot), 0);
+
+  return {
+    date: planDate,
+    count: blocks.length,
+    scheduledMinutes,
+    blocks,
+    tasks: blocks.some((block) => block.task_id !== null)
+      ? db
+          .prepare(
+            `SELECT DISTINCT t.* FROM tasks t
+             JOIN daily_schedule d ON d.task_id = t.id
+             WHERE d.plan_date = ?`,
+          )
+          .all(planDate)
+      : [],
+  };
+}
+
 /* ------------------------------ schedule ------------------------------ */
 
 router.get('/schedule', (req, res) => {
   try {
-    const date = resolveDate(req.query.date);
-    const blocks = blocksFor(date);
-    const scheduledMinutes = blocks
-      .filter((block) => block.block_type === 'task')
-      .reduce((total, block) => total + slotMinutes(block.time_slot), 0);
-
-    res.json({
-      date,
-      count: blocks.length,
-      scheduledMinutes,
-      blocks,
-      tasks: blocks.some((block) => block.task_id !== null)
-        ? db
-            .prepare(
-              `SELECT DISTINCT t.* FROM tasks t
-               JOIN daily_schedule d ON d.task_id = t.id
-               WHERE d.plan_date = ?`,
-            )
-            .all(date)
-        : [],
-    });
+    res.json(fetchSchedule(req.query.date));
   } catch (error) {
     res.status(400).json({ error: error.message, code: 'VALIDATION_ERROR' });
   }
