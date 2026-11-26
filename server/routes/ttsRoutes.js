@@ -10,8 +10,8 @@ const router = Router();
 const MAX_CHARS = 1200;
 const LANGUAGES = ['en', 'ta', 'te', 'hi', 'ml'];
 
-// Calm, unhurried delivery for every voice.
-const PROSODY = { rate: '-18%', pitch: '-2Hz' };
+// Conversational delivery for every voice: a touch slower than default, not sluggish.
+const PROSODY = { rate: '-5%', pitch: '-1Hz' };
 
 const TAMIL_RE = /[\u0B80-\u0BFF]/;
 

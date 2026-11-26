@@ -460,8 +460,8 @@ export function useVoice({
 
         const url = URL.createObjectURL(blob);
         const audio = new Audio(url);
-        // Slightly slower than the already-calm neural default.
-        audio.playbackRate = 0.9;
+        // Native speed — the server already paces the neural voice.
+        audio.playbackRate = 1.0;
         audio.preservesPitch = true;
         remoteAudioRef.current = audio;
         remoteUrlRef.current = url;
@@ -481,13 +481,14 @@ export function useVoice({
         // Only a genuinely unreachable endpoint should fall back silently-ish;
         // a real API error is surfaced instead of pretending the robot voice is fine.
         const unreachable =
+          error?.code === 'TTS_UNREACHABLE' ||
           error?.name === 'TypeError' ||
           error?.status === 502 ||
           error?.status === 503 ||
           /failed to fetch|network|unreachable/i.test(message);
 
         if (unreachable) {
-          setTtsError('Neural voice unreachable — spoke with the browser voice instead.');
+          setTtsError(`${message} Falling back to the browser voice.`);
           return speakWithBrowser(clean);
         }
 

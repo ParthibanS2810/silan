@@ -20,7 +20,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import BrandEmblem from './BrandEmblem.jsx';
-import { Badge, Spinner, ToolChip } from './ui.jsx';
+import { Badge, Spinner } from './ui.jsx';
 import {
   LANGUAGES,
   TAMIL_STYLES,
@@ -35,7 +35,6 @@ import {
   mergeText,
   metrics,
   minutesLabel,
-  relativeTime,
 } from '../lib/ui.js';
 
 const EXAMPLES = [
@@ -74,25 +73,6 @@ function MessageBubble({ message }) {
         }`}
       >
         <p className="whitespace-pre-wrap break-words">{message.text}</p>
-
-        {!isUser && message.toolCalls?.length ? (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {message.toolCalls.map((call, index) => (
-              <ToolChip
-                key={`${call.name}-${index}`}
-                name={call.name}
-                status={call.status}
-                summary={JSON.stringify(call.args ?? {})}
-              />
-            ))}
-          </div>
-        ) : null}
-
-        <div className="mt-1.5 flex items-center gap-2 font-mono text-[9.5px] text-line-strong">
-          <span>{isUser ? 'you' : (message.model ?? 'silan')}</span>
-          {message.at ? <span>· {relativeTime(message.at)}</span> : null}
-          {!isUser && message.toolCalls?.length ? <span>· {message.toolCalls.length} tools</span> : null}
-        </div>
       </div>
     </div>
   );

@@ -81,11 +81,20 @@ export const api = {
 
   /** Natural neural speech as an MP3 blob (falls back to speechSynthesis client-side). */
   tts: async ({ text, language = 'auto', voice = 'female' }) => {
-    const response = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, language, voice }),
-    });
+    let response;
+    try {
+      response = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, language, voice }),
+      });
+    } catch {
+      throw new ApiError(
+        'SILAN backend is not reachable on port 5000 — start it with ./start.sh.',
+        0,
+        'TTS_UNREACHABLE',
+      );
+    }
     if (!response.ok) {
       let detail = null;
       try {
