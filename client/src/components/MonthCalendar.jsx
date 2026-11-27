@@ -49,13 +49,13 @@ export default function MonthCalendar({ value, markers, onSelect }) {
   };
 
   return (
-    <div className="glass absolute right-0 top-full z-40 mt-2 w-[19rem] rounded-3xl p-3 shadow-2xl">
+    <div className="popover-in neu absolute right-0 top-full z-40 mt-2 w-[19rem] rounded-3xl p-3">
       <div className="flex items-center justify-between gap-1">
         <button
           type="button"
           onClick={() => shiftMonth(-1)}
           aria-label="Previous month"
-          className="inline-flex size-7 items-center justify-center rounded-xl border border-white/[0.07] text-muted transition-all duration-300 hover:border-white/20 hover:text-ink"
+          className="inline-flex size-7 items-center justify-center rounded-xl border border-line text-muted transition-all duration-300 hover:border-line-strong hover:text-ink"
         >
           <ChevronLeft className="size-3.5" />
         </button>
@@ -77,7 +77,7 @@ export default function MonthCalendar({ value, markers, onSelect }) {
           type="button"
           onClick={() => shiftMonth(1)}
           aria-label="Next month"
-          className="inline-flex size-7 items-center justify-center rounded-xl border border-white/[0.07] text-muted transition-all duration-300 hover:border-white/20 hover:text-ink"
+          className="inline-flex size-7 items-center justify-center rounded-xl border border-line text-muted transition-all duration-300 hover:border-line-strong hover:text-ink"
         >
           <ChevronRight className="size-3.5" />
         </button>
@@ -104,10 +104,10 @@ export default function MonthCalendar({ value, markers, onSelect }) {
               aria-current={isSelected ? 'date' : undefined}
               className={`relative flex h-8 items-center justify-center rounded-xl font-mono text-[11px] transition-all duration-200 ${
                 isSelected
-                  ? 'bg-gradient-to-br from-accent to-amber font-medium text-[#1a120e]'
+                  ? 'cta font-medium'
                   : cell.inMonth
-                    ? 'text-body hover:bg-white/[0.07]'
-                    : 'text-line-strong hover:bg-white/[0.04]'
+                    ? 'text-body hover:bg-active/40'
+                    : 'text-line-strong hover:bg-active/40'
               } ${isToday && !isSelected ? 'ring-1 ring-inset ring-accent-soft/40' : ''}`}
             >
               {cell.day}
@@ -115,7 +115,7 @@ export default function MonthCalendar({ value, markers, onSelect }) {
                 <span
                   aria-hidden="true"
                   className={`absolute bottom-1 size-1 rounded-full ${
-                    isSelected ? 'bg-[#1a120e]/70' : 'bg-amethyst-soft/80'
+                    isSelected ? 'bg-[#0b0b0f]/60' : 'bg-amethyst-soft/80'
                   }`}
                 />
               ) : null}

@@ -56,7 +56,7 @@ export default function Settings({
         </p>
       </header>
 
-      <div className="inline-flex items-center gap-0.5 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-0.5">
+      <div className="inline-flex items-center gap-0.5 rounded-2xl border border-line bg-active/25 p-0.5">
         {[
           { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal },
           { id: 'activity', label: 'Activity', icon: History },
@@ -70,7 +70,7 @@ export default function Settings({
               onClick={() => setSection(option.id)}
               aria-pressed={active}
               className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] transition-all duration-300 ${
-                active ? 'bg-white/[0.08] text-ink shadow-sm' : 'text-muted hover:text-body'
+                active ? 'bg-active/40 text-ink shadow-sm' : 'text-muted hover:text-body'
               }`}
             >
               <Icon className="size-3.5" aria-hidden="true" />
@@ -115,7 +115,7 @@ export default function Settings({
               value={voice.voiceName}
               onChange={(event) => voice.setVoiceName(event.target.value)}
               disabled={!voice.ttsSupported || voice.voices.length === 0}
-              className="w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none disabled:opacity-50"
+              className="w-full rounded-2xl border border-line bg-active/25 px-3 py-2 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none disabled:opacity-50"
             >
               <option value="">Automatic</option>
               {voice.voices.map((candidate) => (
@@ -133,7 +133,7 @@ export default function Settings({
             <select
               value={ttsPersona}
               onChange={(event) => onTtsPersonaChange?.(event.target.value)}
-              className="w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+              className="w-full rounded-2xl border border-line bg-active/25 px-3 py-2 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
             >
               {TTS_PERSONAS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -156,7 +156,7 @@ export default function Settings({
               type="button"
               disabled={!voice.ttsSupported}
               onClick={() => voice.speak('SILAN voice check. Your schedule is up to date.')}
-              className="tap inline-flex items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[12px] text-body transition-all duration-300 hover:border-white/20 hover:bg-white/[0.06] disabled:opacity-40"
+              className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line bg-active/25 px-3 py-1.5 text-[12px] text-body transition-all duration-300 hover:border-line-strong hover:bg-active/40 disabled:opacity-40"
             >
               <PlayCircle className="size-4" aria-hidden="true" />
               Test voice
@@ -165,7 +165,7 @@ export default function Settings({
               type="button"
               onClick={voice.stopSpeaking}
               disabled={!voice.speaking}
-              className="tap inline-flex items-center gap-1.5 rounded-2xl border border-white/[0.08] px-3 py-1.5 text-[12px] text-muted transition-all duration-300 hover:text-ink disabled:opacity-40"
+              className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line px-3 py-1.5 text-[12px] text-muted transition-all duration-300 hover:text-ink disabled:opacity-40"
             >
               Stop speaking
             </button>
@@ -230,7 +230,7 @@ export default function Settings({
           <button
             type="button"
             onClick={onRefreshHealth}
-            className="tap inline-flex items-center gap-1.5 rounded-2xl border border-white/[0.08] px-2.5 py-1 text-[11px] text-muted transition-all duration-300 hover:text-ink"
+            className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line px-2.5 py-1 text-[11px] text-muted transition-all duration-300 hover:text-ink"
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
             Recheck
@@ -259,12 +259,12 @@ export default function Settings({
             onChange={(event) => setRepo(event.target.value)}
             placeholder="owner/repo (optional)"
             aria-label="Repository to sync, owner/repo"
-            className="flex-1 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 font-mono text-[12px] text-body placeholder:text-line-strong transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+            className="flex-1 rounded-2xl border border-line bg-active/25 px-3 py-2 font-mono text-[12px] text-body placeholder:text-line-strong transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
           />
           <button
             type="submit"
             disabled={busy}
-            className="tap inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-accent to-amber px-3 py-2 text-[12px] font-semibold text-[#1a120e] shadow-[0_6px_20px_rgba(224,122,95,0.3)] transition-all duration-300 hover:brightness-110 disabled:opacity-40 disabled:shadow-none"
+            className="tap inline-flex items-center justify-center gap-1.5 cta rounded-2xl px-3 py-2 text-[12px] font-semibold disabled:opacity-40 disabled:shadow-none"
           >
             {busy ? <Spinner className="size-4" /> : <GitPullRequest className="size-4" aria-hidden="true" />}
             {busy ? 'Syncing' : 'Sync GitHub Issues'}

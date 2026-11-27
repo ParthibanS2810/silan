@@ -1,6 +1,10 @@
 # SILAN
 
+<img src="client/public/favicon.svg" width="96" height="96" alt="SILAN emblem — angular geometric spider-Tamil mark" />
+
 **Autonomous Voice-First Personal Task & Execution Agent PWA**
+
+*Every thread. Every task. Connected.*
 
 SILAN turns messy natural language — typed or spoken, in English or Tamil — into real, validated changes in a local database: tasks created, priorities re-ranked, days scheduled conflict-free, and a spoken briefing read back in a natural neural voice.
 
@@ -52,6 +56,8 @@ voice / text ──▶ Gemini (tool calling) ──▶ validated tool ──▶ 
 ```
 
 **Stack:** React 19 · Vite 8 · Tailwind v4 · Express 5 · better-sqlite3 · `@google/genai` · `msedge-tts`
+
+**Design:** dual-theme (Abyssal Dark / Mist White) steel-abyssal neumorphic system, Plus Jakarta Sans + JetBrains Mono, spring-based motion with staggered entrances.
 
 ---
 

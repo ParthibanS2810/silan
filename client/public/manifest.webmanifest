@@ -1,13 +1,13 @@
 {
   "name": "SILAN — Autonomous Task Agent",
   "short_name": "SILAN",
-  "description": "Autonomous cross-platform personal task and daily execution agent.",
+  "description": "SILAN — autonomous voice-first task and daily execution agent. Every thread. Every task. Connected.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0a0a0f",
-  "theme_color": "#0a0a0f",
+  "background_color": "#06141B",
+  "theme_color": "#06141B",
   "icons": [
     {
       "src": "/favicon.svg",

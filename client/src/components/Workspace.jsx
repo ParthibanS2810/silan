@@ -44,7 +44,7 @@ const EXAMPLES = [
 ];
 
 const SELECT_CLASS =
-  'rounded-lg border border-white/[0.07] bg-white/[0.03] px-1.5 py-1 text-[10px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none';
+  'rounded-lg border border-line bg-active/25 px-1.5 py-1 text-[10px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none';
 
 function Metric({ label, value, hint, tone = 'text-ink', icon: Icon }) {
   return (
@@ -69,7 +69,7 @@ function MessageBubble({ message }) {
             ? 'rounded-br-md border-accent/25 bg-gradient-to-br from-accent/25 via-accent/10 to-amber/[0.06] text-ink'
             : message.error
               ? 'rounded-bl-md border-bad/30 bg-bad/10 text-bad'
-              : 'glass-inset rounded-bl-md text-body'
+              : 'neu-inset rounded-bl-md text-body'
         }`}
       >
         <p className="whitespace-pre-wrap break-words">{message.text}</p>
@@ -166,7 +166,7 @@ export default function Workspace({
   return (
     <div className="flex h-[calc(100svh-10rem)] min-h-0 flex-col gap-2.5 md:h-[calc(100svh-5rem)] md:gap-3">
       {/* Proactive focus brief: overdue / unscheduled / overflow */}
-      <section className="glass flex flex-wrap items-center gap-2 rounded-3xl px-3.5 py-2.5">
+      <section className="neu flex flex-wrap items-center gap-2 rounded-3xl px-3.5 py-2.5">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-ink">
           <Sparkles className="size-3.5 text-accent-soft" aria-hidden="true" />
           Daily focus
@@ -190,7 +190,7 @@ export default function Workspace({
           <button
             type="button"
             onClick={onOpenGitHub}
-            className="inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-body transition-all duration-300 hover:border-white/25 hover:text-ink"
+            className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-active/40 px-2 py-0.5 font-mono text-[10px] text-body transition-all duration-300 hover:border-line-strong hover:text-ink"
           >
             <GitPullRequest className="size-3" aria-hidden="true" />
             {guard.unscheduledIssues.length} GitHub unscheduled
@@ -222,7 +222,7 @@ export default function Workspace({
       </section>
 
       {/* Compact briefing */}
-      <header className="glass shrink-0 rounded-3xl px-4 py-3">
+      <header className="neu shrink-0 rounded-3xl px-4 py-3">
         <div className="flex flex-wrap items-start justify-between gap-2.5">
           <div className="min-w-0">
             <p className="text-[9.5px] font-medium uppercase tracking-[0.2em] text-accent-soft">
@@ -241,7 +241,7 @@ export default function Workspace({
               type="button"
               onClick={() => onSend('Plan my day.')}
               disabled={sending || stats.pending === 0}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-br from-accent to-amber px-2.5 py-1.5 text-[10.5px] font-semibold text-[#1a120e] shadow-[0_6px_18px_rgba(224,122,95,0.28)] transition-all duration-300 hover:brightness-110 disabled:opacity-40 disabled:shadow-none"
+              className="inline-flex items-center gap-1.5 cta min-h-11 rounded-2xl px-3 py-1.5 text-[11px] font-semibold disabled:opacity-40 disabled:shadow-none"
             >
               {sending ? <Spinner className="size-3" /> : <Sparkles className="size-3" aria-hidden="true" />}
               Plan my day
@@ -250,7 +250,7 @@ export default function Workspace({
             <button
               type="button"
               onClick={onOpenGitHub}
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-white/[0.09] px-2.5 py-1.5 text-[10.5px] text-muted transition-all duration-300 hover:border-white/20 hover:text-ink"
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-line px-2.5 py-1.5 text-[10.5px] text-muted transition-all duration-300 hover:border-line-strong hover:text-ink"
             >
               <GitPullRequest className="size-3.5" aria-hidden="true" />
               <span className="font-mono">{guard.openIssueCount}</span>
@@ -260,14 +260,14 @@ export default function Workspace({
               type="button"
               onClick={onTestCall}
               aria-label="Test agent call"
-              className="inline-flex items-center justify-center rounded-2xl border border-white/[0.09] px-2 py-1.5 text-muted transition-all duration-300 hover:border-white/20 hover:text-ink"
+              className="inline-flex items-center justify-center rounded-2xl border border-line px-2 py-1.5 text-muted transition-all duration-300 hover:border-line-strong hover:text-ink"
             >
               <PhoneCall className="size-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/[0.06] pt-2.5">
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-2.5">
           <Metric
             icon={CheckCircle2}
             label="Done"
@@ -294,8 +294,8 @@ export default function Workspace({
                     title={block.title}
                     className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] transition-all duration-300 ${
                       block.block_type === 'break'
-                        ? 'border-white/[0.06] text-line-strong'
-                        : 'border-white/[0.1] bg-white/[0.03] text-body'
+                        ? 'border-line text-line-strong'
+                        : 'border-line-strong bg-active/25 text-body'
                     }`}
                   >
                     <span className="font-mono text-[8.5px] text-muted">
@@ -316,7 +316,7 @@ export default function Workspace({
       <div className="flex min-h-0 flex-1 flex-col gap-2.5">
         <div
           ref={feedRef}
-          className="glass flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-3xl px-3.5 py-3 md:gap-3 md:px-4 md:py-3.5"
+          className="rubber-band neu flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-3xl px-3.5 py-3 md:gap-3 md:px-4 md:py-3.5"
         >
           {messages.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-start gap-2 px-2 py-2 text-center md:justify-center md:gap-2.5 md:py-6">
@@ -334,7 +334,7 @@ export default function Workspace({
                     key={example}
                     type="button"
                     onClick={() => setInput(example)}
-                    className="glass-soft glass-hover rounded-2xl px-2.5 py-1.5 text-left text-[10.5px] leading-4 text-muted hover:text-body"
+                    className="neu-soft neu-hover rounded-2xl px-2.5 py-1.5 text-left text-[10.5px] leading-4 text-muted hover:text-body"
                   >
                     {example}
                   </button>
@@ -354,7 +354,7 @@ export default function Workspace({
         </div>
 
         {/* Composer capsule with compact language controls */}
-        <div className="glass rounded-3xl p-2">
+        <div className="neu rounded-3xl p-2">
           <div className="flex flex-wrap items-center gap-1.5 px-1.5 pb-1">
             <Globe2 className="size-3 text-line-strong" aria-hidden="true" />
             <select
@@ -427,10 +427,10 @@ export default function Workspace({
                   onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
                   aria-pressed={voice.autoSpeak}
                   aria-label={voice.autoSpeak ? 'Mute spoken replies' : 'Speak replies aloud'}
-                  className={`inline-flex size-8 items-center justify-center rounded-2xl border transition-all duration-300 ${
+                  className={`inline-flex size-11 items-center justify-center rounded-2xl border transition-all duration-300 ${
                     voice.autoSpeak
                       ? 'border-amethyst/40 bg-amethyst/15 text-amethyst-soft'
-                      : 'border-white/[0.07] text-muted hover:text-ink'
+                      : 'border-line text-muted hover:text-ink'
                   }`}
                 >
                   {voice.autoSpeak ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}
@@ -442,7 +442,7 @@ export default function Workspace({
                   type="button"
                   onClick={voice.stopSpeaking}
                   aria-label="Stop speaking"
-                  className="inline-flex size-8 items-center justify-center rounded-2xl border border-white/[0.07] text-muted transition-all duration-300 hover:text-ink"
+                  className="inline-flex size-11 items-center justify-center rounded-2xl border border-line text-muted transition-all duration-300 hover:text-ink"
                 >
                   <Square className="size-3" />
                 </button>
@@ -457,7 +457,7 @@ export default function Workspace({
                   className={`inline-flex size-8 items-center justify-center rounded-2xl border transition-all duration-300 disabled:opacity-40 ${
                     voice.listening
                       ? 'border-accent/50 bg-accent/20 text-accent-soft'
-                      : 'border-white/[0.07] text-muted hover:border-white/20 hover:text-ink'
+                      : 'border-line text-muted hover:border-line-strong hover:text-ink'
                   }`}
                 >
                   <Mic className="size-3.5" />
@@ -465,7 +465,7 @@ export default function Workspace({
               ) : (
                 <span
                   title="Speech recognition is unavailable in this browser (iOS Safari). Typing works."
-                  className="inline-flex size-8 items-center justify-center rounded-2xl border border-white/[0.05] text-line-strong"
+                  className="inline-flex size-11 items-center justify-center rounded-2xl border border-line text-line-strong"
                 >
                   <MicOff className="size-3.5" />
                 </span>
@@ -476,7 +476,7 @@ export default function Workspace({
                 onClick={submit}
                 disabled={sending || !input.trim()}
                 aria-label="Send message"
-                className="inline-flex size-8 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-amber text-[#1a120e] shadow-[0_6px_18px_rgba(224,122,95,0.32)] transition-all duration-300 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+                className="cta inline-flex size-11 items-center justify-center rounded-2xl disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
               >
                 {sending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
               </button>

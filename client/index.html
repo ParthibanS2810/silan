@@ -1,12 +1,22 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="SILAN — autonomous personal task and daily execution agent" />
-    <meta name="theme-color" content="#09090C" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#06141B" id="theme-color" />
+    <meta name="color-scheme" content="dark light" />
+
+    <!-- Apply the saved theme before first paint (no flash of the wrong palette). -->
+    <script>
+      try {
+        var saved = localStorage.getItem('silan.theme');
+        document.documentElement.dataset.theme = saved === 'light' ? 'light' : 'dark';
+      } catch (error) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    </script>
 
     <!-- Typography: editorial sans for prose, mono for numbers and timestamps -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />

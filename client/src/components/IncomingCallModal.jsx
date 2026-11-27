@@ -158,12 +158,12 @@ export default function IncomingCallModal({ testSignal, voice, onCompleteTask })
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-recessed/80 p-3 backdrop-blur-sm sm:items-center sm:p-6">
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Incoming call from SILAN"
-        className="glass w-full max-w-sm animate-rise rounded-3xl p-4 shadow-2xl sm:p-5"
+        className="neu w-full max-w-sm animate-rise rounded-3xl p-4 shadow-2xl sm:p-5"
       >
         <div className="flex items-center gap-3">
           <span className="relative inline-flex size-11 items-center justify-center rounded-full bg-amethyst/15 animate-ring">
@@ -179,7 +179,7 @@ export default function IncomingCallModal({ testSignal, voice, onCompleteTask })
           <BellRing className="size-5 shrink-0 text-accent-soft" aria-hidden="true" />
         </div>
 
-        <div className="mt-3 rounded-2xl border border-white/[0.07] bg-black/25 p-3">
+        <div className="mt-3 rounded-2xl border border-line bg-recessed p-3">
           {primary ? (
             <>
               <p className="text-sm text-body">{primary.message}</p>
@@ -219,7 +219,7 @@ export default function IncomingCallModal({ testSignal, voice, onCompleteTask })
           <button
             type="button"
             onClick={snooze}
-            className="tap inline-flex flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-white/[0.03] py-2 text-[10px] font-medium text-body transition-all duration-300 hover:bg-white/[0.07]"
+            className="tap inline-flex flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-active/25 py-2 text-[10px] font-medium text-body transition-all duration-300 hover:bg-active/40"
           >
             <Clock className="size-4" aria-hidden="true" />
             Snooze 30m
@@ -227,7 +227,7 @@ export default function IncomingCallModal({ testSignal, voice, onCompleteTask })
           <button
             type="button"
             onClick={close}
-            className="tap inline-flex flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-white/[0.03] py-2 text-[10px] font-medium text-muted transition-all duration-300 hover:text-ink"
+            className="tap inline-flex flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-active/25 py-2 text-[10px] font-medium text-muted transition-all duration-300 hover:text-ink"
           >
             <PhoneOff className="size-4" aria-hidden="true" />
             Dismiss

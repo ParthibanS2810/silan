@@ -21,7 +21,7 @@ export default function QuickDateStrip({ value, onChange, markers, className = '
   return (
     <div className={`flex flex-wrap items-center justify-between gap-2 ${className}`}>
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="inline-flex items-center gap-0.5 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-0.5">
+        <div className="inline-flex items-center gap-0.5 rounded-2xl border border-line bg-active/25 p-0.5">
           {options.map((option) => {
             const active = option.iso === value;
             return (
@@ -32,7 +32,7 @@ export default function QuickDateStrip({ value, onChange, markers, className = '
                 aria-pressed={active}
                 className={`rounded-xl px-2.5 py-1 text-[11px] transition-all duration-300 ${
                   active
-                    ? 'bg-white/[0.09] text-ink shadow-sm'
+                    ? 'bg-active/40 text-ink shadow-sm'
                     : 'text-muted hover:text-body'
                 }`}
               >
@@ -46,7 +46,7 @@ export default function QuickDateStrip({ value, onChange, markers, className = '
           <button
             type="button"
             onClick={() => onChange(today)}
-            className="rounded-xl border border-white/[0.07] px-2 py-1 font-mono text-[10px] text-muted transition-all duration-300 hover:border-white/20 hover:text-ink"
+            className="rounded-xl border border-line px-2 py-1 font-mono text-[10px] text-muted transition-all duration-300 hover:border-line-strong hover:text-ink"
           >
             {formatDue(value) ?? value}
           </button>
@@ -62,7 +62,7 @@ export default function QuickDateStrip({ value, onChange, markers, className = '
           className={`inline-flex items-center gap-1.5 rounded-2xl border px-2.5 py-1.5 text-[11px] transition-all duration-300 ${
             open
               ? 'border-amethyst/40 bg-amethyst/15 text-amethyst-soft'
-              : 'border-white/[0.07] bg-white/[0.03] text-muted hover:border-white/20 hover:text-ink'
+              : 'border-line bg-active/25 text-muted hover:border-line-strong hover:text-ink'
           }`}
         >
           <CalendarDays className="size-3.5" aria-hidden="true" />

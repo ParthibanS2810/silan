@@ -52,14 +52,14 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
         if (!draft.title.trim() || busy) return;
         onSubmit(draft);
       }}
-      className="space-y-3 rounded-2xl border border-white/[0.07] bg-black/20 p-3"
+      className="space-y-3 rounded-2xl border border-line bg-recessed p-3"
     >
       <input
         autoFocus
         value={draft.title}
         onChange={update('title')}
         placeholder="What needs to happen?"
-        className="w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[13px] text-ink placeholder:text-line-strong transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+        className="w-full rounded-2xl border border-line bg-active/25 px-3 py-2 text-[13px] text-ink placeholder:text-line-strong transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
       />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -68,7 +68,7 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
           <select
             value={draft.priority}
             onChange={update('priority')}
-            className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+            className="w-full rounded-xl border border-line bg-active/25 px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
           >
             <option value="high">High</option>
             <option value="medium">Medium</option>
@@ -82,7 +82,7 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
             type="date"
             value={draft.dueDate ?? ''}
             onChange={update('dueDate')}
-            className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+            className="w-full rounded-xl border border-line bg-active/25 px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
           />
         </label>
 
@@ -95,7 +95,7 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
             step={5}
             value={draft.estimatedMinutes}
             onChange={update('estimatedMinutes')}
-            className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+            className="w-full rounded-xl border border-line bg-active/25 px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
           />
         </label>
       </div>
@@ -111,7 +111,7 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
         <button
           type="submit"
           disabled={busy || !draft.title.trim()}
-          className="tap inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-soft disabled:opacity-40"
+          className="cta tap inline-flex items-center gap-1.5 rounded-2xl px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40"
         >
           {busy ? <Spinner className="size-4" /> : <Check className="size-4" aria-hidden="true" />}
           {submitLabel}
@@ -229,7 +229,7 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
           <button
             type="button"
             onClick={() => setCreating((value) => !value)}
-            className="tap inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-soft"
+            className="cta tap inline-flex items-center gap-1.5 rounded-2xl px-3 py-1.5 text-[12px] font-semibold"
           >
             {creating ? <X className="size-4" aria-hidden="true" /> : <Plus className="size-4" aria-hidden="true" />}
             {creating ? 'Close' : 'New task'}
@@ -241,7 +241,7 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
         value={selectedDate}
         onChange={(iso) => onSelectDate?.(iso)}
         markers={markers}
-        className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-2 py-1.5"
+        className="rounded-2xl border border-line bg-active/20 px-2 py-1.5"
       />
 
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
@@ -258,7 +258,7 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-xl border border-white/[0.07] bg-white/[0.03] p-0.5">
+        <div className="inline-flex rounded-xl border border-line bg-active/25 p-0.5">
           {STATUS_FILTERS.map((filter) => (
             <button
               key={filter.value}
@@ -266,7 +266,7 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
               onClick={() => setStatusFilter(filter.value)}
               className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
                 statusFilter === filter.value
-                  ? 'bg-white/[0.08] text-ink shadow-sm'
+                  ? 'bg-active/40 text-ink shadow-sm'
                   : 'text-muted hover:text-body'
               }`}
             >
@@ -278,7 +278,7 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
         <select
           value={priorityFilter}
           onChange={(event) => setPriorityFilter(event.target.value)}
-          className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+          className="rounded-xl border border-line bg-active/25 px-2.5 py-1.5 text-[11px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
         >
           {PRIORITY_FILTERS.map((filter) => (
             <option key={filter.value} value={filter.value}>
@@ -287,6 +287,15 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
           ))}
         </select>
       </div>
+
+      {tasks.length > 0 && tasks.every((task) => task.status === 'completed') ? (
+        <Card className="animate-celebrate border-good/40 p-4 text-center">
+          <p className="text-[13px] font-semibold text-good">Every task is done. Day closed.</p>
+          <p className="mt-1 text-[11px] text-muted">
+            {tasks.length} task{tasks.length === 1 ? '' : 's'} completed — nothing left on the thread.
+          </p>
+        </Card>
+      ) : null}
 
       <div className="space-y-2">
         {visible.length === 0 ? (
@@ -303,7 +312,7 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
           </Card>
         ) : null}
 
-        {visible.map((task) => {
+        {visible.map((task, index) => {
           const meta = priorityMeta(task.priority);
           const overdue = isOverdue(task);
           const due = formatDue(task.due_date);
@@ -311,7 +320,12 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
           const busy = busyId === task.id;
 
           return (
-            <Card key={task.id} interactive className={`px-3 py-3 ${done ? 'opacity-65' : ''}`}>
+            <Card
+              key={task.id}
+              interactive
+              className={`stagger-in px-3 py-3 ${done ? 'opacity-65' : ''}`}
+              style={{ '--i': Math.min(index, 12) }}
+            >
               {editingId === task.id ? (
                 <TaskForm
                   initial={{

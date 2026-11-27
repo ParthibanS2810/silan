@@ -5,7 +5,9 @@ import {
   GitPullRequest,
   LayoutDashboard,
   ListChecks,
+  Moon,
   Settings as SettingsIcon,
+  Sun,
 } from 'lucide-react';
 import BrandEmblem from './components/BrandEmblem.jsx';
 import DailyPlanner from './components/DailyPlanner.jsx';
@@ -40,6 +42,15 @@ const NAV = [
 ];
 
 const TAB_IDS = new Set([...NAV.map((item) => item.id), 'settings']);
+const THEME_KEY = 'silan.theme';
+
+function readTheme() {
+  try {
+    return window.localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
 const REFRESH_MS = 20_000;
 
 function newId() {
@@ -67,6 +78,7 @@ export default function App() {
   const [logs, setLogs] = useState([]);
   const [logsLoading, setLogsLoading] = useState(false);
   const [testCallSignal, setTestCallSignal] = useState(0);
+  const [theme, setTheme] = useState(readTheme);
 
   const [replyLanguage, setReplyLanguage] = useState(loadReplyLanguage);
   const [tamilStyle, setTamilStyle] = useState(loadTamilStyle);
@@ -79,6 +91,18 @@ export default function App() {
   const [issuesError, setIssuesError] = useState(null);
   const [importingRepo, setImportingRepo] = useState(null);
   const [issuesNote, setIssuesNote] = useState(null);
+
+  // Theme lives on <html data-theme> so every CSS token flips at once.
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // private-mode storage refusal: theme just won't persist
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#CCD0CF' : '#06141B');
+  }, [theme]);
 
   const sendingRef = useRef(false);
   // Speech follows the reply language; TTS plays the selected neural persona.
@@ -338,19 +362,19 @@ export default function App() {
   return (
     <div className="min-h-svh md:pl-[220px]">
       {/* Left rail: 4 destinations + profile dock */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[220px] flex-col border-r border-white/[0.06] bg-[#0b0b10]/70 px-3 py-4 backdrop-blur-2xl md:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[220px] flex-col border-r border-line bg-canvas/85 px-3 py-4 md:flex">
         <button
           type="button"
           onClick={() => navigate('workspace')}
           className="flex items-center gap-2.5 rounded-2xl px-1 py-1 text-left"
         >
-          <BrandEmblem className="size-9" />
-          <span>
+          <BrandEmblem className="size-10" />
+          <span className="min-w-0">
             <span className="block text-[15px] font-semibold leading-tight tracking-tight text-ink">
               SILAN
             </span>
-            <span className="block text-[10px] font-medium uppercase tracking-[0.16em] text-muted">
-              execution agent
+            <span className="block text-[8.5px] leading-[1.5] text-muted">
+              Every thread. Every task. Connected.
             </span>
           </span>
         </button>
@@ -364,16 +388,17 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => navigate(item.id)}
-                className={`tap flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-[13px] transition-all duration-300 ${
-                  active
-                    ? 'border border-white/[0.09] bg-white/[0.06] text-ink shadow-[0_6px_18px_rgba(0,0,0,0.35)]'
-                    : 'border border-transparent text-muted hover:bg-white/[0.03] hover:text-body'
+                className={`tap flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-[13px] ${
+                  active ? 'neu-inset text-ink' : 'text-muted hover:bg-active/25 hover:text-body'
                 }`}
               >
-                <Icon className={`size-4 ${active ? 'text-accent-soft' : ''}`} aria-hidden="true" />
+                <Icon className={`size-4 ${active ? 'text-accent' : ''}`} aria-hidden="true" />
                 <span className="flex-1 text-left">{item.label}</span>
+                {active ? (
+                  <span className="size-1.5 rounded-full bg-amber" aria-hidden="true" />
+                ) : null}
                 {item.badge && openIssueCount ? (
-                  <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9.5px] text-muted">
+                  <span className="rounded-full border border-line bg-active/40 px-1.5 py-0.5 font-mono text-[9.5px] text-muted">
                     {openIssueCount}
                   </span>
                 ) : null}
@@ -383,29 +408,73 @@ export default function App() {
         </nav>
 
         <div className="mt-auto space-y-2 pt-4">
-          <div className="flex items-center gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-1.5">
-            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent/30 to-amethyst/30 font-mono text-[10px] font-medium text-ink">
-              SP
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[11.5px] font-medium leading-tight text-ink">
-                S. Parthiban
+          <div className="neu-soft p-1.5">
+            <div className="flex items-center gap-2 px-1 py-0.5">
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent/35 to-amethyst/35 font-mono text-[10px] font-medium text-ink">
+                SP
               </span>
-              <span className="block truncate font-mono text-[9.5px] text-muted">spidy</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => navigate('settings')}
-              aria-label="Open settings"
-              aria-current={tab === 'settings' ? 'page' : undefined}
-              className={`inline-flex size-8 items-center justify-center rounded-xl border transition-all duration-300 ${
-                tab === 'settings'
-                  ? 'border-amethyst/40 bg-amethyst/15 text-amethyst-soft'
-                  : 'border-white/[0.07] text-muted hover:border-white/20 hover:text-ink'
-              }`}
-            >
-              <SettingsIcon className="size-3.5" aria-hidden="true" />
-            </button>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[11.5px] font-medium leading-tight text-ink">
+                  S. Parthiban
+                </span>
+                <span className="block truncate font-mono text-[9.5px] text-muted">spidy</span>
+              </span>
+            </div>
+
+            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line pt-1.5">
+              <span className="pl-1 font-mono text-[9px] text-muted">
+                {theme === 'dark' ? 'Abyssal' : 'Mist White'}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                  role="switch"
+                  aria-checked={theme === 'light'}
+                  aria-label={
+                    theme === 'dark' ? 'Switch to Mist White theme' : 'Switch to Abyssal Dark theme'
+                  }
+                  title={theme === 'dark' ? 'Mist White' : 'Abyssal Dark'}
+                  className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-line bg-recessed"
+                >
+                  <Moon
+                    className={`absolute left-1 size-3 transition-colors duration-300 ${
+                      theme === 'dark' ? 'text-amber' : 'text-muted/70'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <Sun
+                    className={`absolute right-1 size-3 transition-colors duration-300 ${
+                      theme === 'light' ? 'text-amber' : 'text-muted/70'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0.5 size-5 rounded-full bg-surface shadow-[var(--shadow-raised)]"
+                    style={{
+                      left: '2px',
+                      transform: theme === 'light' ? 'translateX(21px)' : 'translateX(0)',
+                      transition: 'transform 300ms var(--ease-spring)',
+                    }}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('settings')}
+                  aria-label="Open settings"
+                  aria-current={tab === 'settings' ? 'page' : undefined}
+                  className={`inline-flex size-8 items-center justify-center rounded-xl border transition-colors duration-300 ${
+                    tab === 'settings'
+                      ? 'border-amethyst/40 bg-amethyst/15 text-amethyst-soft'
+                      : 'border-line text-muted hover:text-ink'
+                  }`}
+                >
+                  <SettingsIcon className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5 px-1 font-mono text-[9px] text-muted">
@@ -421,7 +490,7 @@ export default function App() {
 
       <div className="flex min-h-svh flex-col">
         {/* Mobile top bar */}
-        <header className="pt-safe sticky top-0 z-20 flex items-center justify-between border-b border-white/[0.06] bg-[#09090c]/80 px-3 py-2.5 backdrop-blur-2xl md:hidden">
+        <header className="pt-safe sticky top-0 z-20 flex items-center justify-between border-b border-line bg-canvas/90 px-3 py-2.5 md:hidden">
           <button type="button" onClick={() => navigate('workspace')} className="flex items-center gap-2">
             <BrandEmblem className="size-8" glow={false} />
             <span className="text-left">
@@ -441,7 +510,7 @@ export default function App() {
               type="button"
               onClick={() => navigate('settings')}
               aria-label="Open settings"
-              className="ml-1 inline-flex size-8 items-center justify-center rounded-xl border border-white/[0.07] text-muted"
+              className="ml-1 inline-flex size-8 items-center justify-center rounded-xl border border-line text-muted"
             >
               <SettingsIcon className="size-3.5" aria-hidden="true" />
             </button>
@@ -561,7 +630,7 @@ export default function App() {
         </main>
 
         {/* Mobile dock: 4 destinations + settings */}
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.07] bg-[#0b0b10]/85 backdrop-blur-2xl md:hidden">
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 md:hidden">
           <ul className="flex items-stretch justify-between px-1 pt-1">
             {[...NAV, { id: 'settings', label: 'Settings', icon: SettingsIcon }].map((item) => {
               const Icon = item.icon;

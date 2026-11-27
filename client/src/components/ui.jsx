@@ -1,6 +1,6 @@
-// Shared primitives. Everything glass, no sharp edges.
+// Shared primitives. Everything neu, no sharp edges.
 const BADGE_TONES = {
-  neutral: 'border-white/[0.09] bg-white/[0.04] text-muted',
+  neutral: 'border-line bg-active/40 text-muted',
   accent: 'border-accent/30 bg-accent/12 text-accent-soft',
   good: 'border-good/30 bg-good/10 text-good',
   warn: 'border-amber/30 bg-amber/10 text-amber',
@@ -11,7 +11,7 @@ const BADGE_TONES = {
 export function Card({ className = '', interactive = false, children, ...rest }) {
   return (
     <section
-      className={`glass rounded-3xl ${interactive ? 'glass-hover' : ''} ${className}`}
+      className={`neu rounded-3xl ${interactive ? 'neu-hover' : ''} ${className}`}
       {...rest}
     >
       {children}
@@ -53,7 +53,7 @@ export function Spinner({ className = 'size-4' }) {
 
 export function EmptyState({ icon: Icon, title, hint, action }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-white/[0.08] px-6 py-10 text-center">
+    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line px-6 py-10 text-center">
       {Icon ? <Icon className="size-5 text-line-strong" aria-hidden="true" /> : null}
       <p className="text-[13px] font-medium text-body">{title}</p>
       {hint ? <p className="max-w-sm text-[11px] leading-5 text-muted">{hint}</p> : null}
@@ -123,7 +123,7 @@ export function Toggle({ checked, onChange, label, hint, disabled = false }) {
         className={`relative flex h-6 w-11 shrink-0 items-center rounded-full border p-0.5 transition-all duration-300 ${
           checked
             ? 'border-accent/50 bg-gradient-to-r from-accent to-amber'
-            : 'border-white/[0.1] bg-white/[0.06]'
+            : 'border-line-strong bg-active/40'
         }`}
       >
         <span
