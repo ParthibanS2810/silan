@@ -2,10 +2,10 @@
 const BADGE_TONES = {
   neutral: 'border-line bg-active/40 text-muted',
   accent: 'border-accent/30 bg-accent/12 text-accent-soft',
-  good: 'border-good/30 bg-good/10 text-good',
-  warn: 'border-amber/30 bg-amber/10 text-amber',
-  bad: 'border-bad/30 bg-bad/10 text-bad',
-  amethyst: 'border-amethyst/30 bg-amethyst/12 text-amethyst-soft',
+  good: 'border-good/30 bg-surface text-ink',
+  warn: 'border-line-strong bg-raised text-ink',
+  bad: 'border-line-strong bg-surface text-ink',
+  strong: 'border-line-strong bg-raised text-ink',
 };
 
 export function Card({ className = '', interactive = false, children, ...rest }) {
@@ -34,7 +34,7 @@ export function SectionHeading({ title, description, action }) {
 export function Badge({ tone = 'neutral', className = '', children }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium leading-4 ${BADGE_TONES[tone] ?? BADGE_TONES.neutral} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4 ${BADGE_TONES[tone] ?? BADGE_TONES.neutral} ${className}`}
     >
       {children}
     </span>
@@ -67,7 +67,7 @@ export function ErrorBanner({ message, onDismiss }) {
   return (
     <div
       role="alert"
-      className="mb-3 flex items-start justify-between gap-3 rounded-2xl border border-bad/30 bg-bad/10 px-3 py-2 text-[12px] text-bad"
+      className="mb-3 flex items-start justify-between gap-3 rounded-2xl border border-line-strong bg-surface px-3 py-2 text-[12px] text-ink"
     >
       <span>{message}</span>
       {onDismiss ? (
@@ -85,10 +85,10 @@ const TOOL_TONES = {
   updateTask: 'accent',
   deleteTask: 'bad',
   getTasks: 'neutral',
-  prioritizeTasks: 'amethyst',
-  generateDailyPlan: 'amethyst',
+  prioritizeTasks: 'strong',
+  generateDailyPlan: 'strong',
   getProductivitySummary: 'neutral',
-  checkGitHubIssues: 'amethyst',
+  checkGitHubIssues: 'strong',
 };
 
 export function ToolChip({ name, status = 'success', summary }) {
@@ -96,9 +96,9 @@ export function ToolChip({ name, status = 'success', summary }) {
   return (
     <span
       title={summary ?? name}
-      className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-[10px] leading-4 transition-colors duration-300 ${BADGE_TONES[tone]}`}
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-[11px] leading-4 transition-colors duration-300 ${BADGE_TONES[tone]}`}
     >
-      <span aria-hidden="true" className={status === 'error' ? 'text-bad' : 'text-good'}>
+      <span aria-hidden="true" className={status === 'error' ? 'text-ink' : 'text-ink'}>
         {status === 'error' ? '✕' : '✓'}
       </span>
       <span className="truncate">{name}</span>
@@ -120,9 +120,9 @@ export function Toggle({ checked, onChange, label, hint, disabled = false }) {
         aria-label={label}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative flex h-6 w-11 shrink-0 items-center rounded-full border p-0.5 transition-all duration-300 ${
+        className={`relative flex h-6 w-11 shrink-0 items-center rounded-full border p-0.5 transition-colors duration-150 ${
           checked
-            ? 'border-accent/50 bg-gradient-to-r from-accent to-amber'
+            ? 'border-line-strong bg-accent'
             : 'border-line-strong bg-active/40'
         }`}
       >

@@ -166,7 +166,7 @@ export default function IncomingCallModal({ testSignal, voice, onCompleteTask })
         className="neu w-full max-w-sm animate-rise rounded-3xl p-4 shadow-2xl sm:p-5"
       >
         <div className="flex items-center gap-3">
-          <span className="relative inline-flex size-11 items-center justify-center rounded-full bg-amethyst/15 animate-ring">
+          <span className="relative inline-flex size-11 items-center justify-center rounded-full bg-raised">
             <BrandEmblem className="size-7" glow={false} />
           </span>
           <div className="min-w-0 flex-1">
@@ -186,7 +186,7 @@ export default function IncomingCallModal({ testSignal, voice, onCompleteTask })
               <ul className="mt-2 space-y-1">
                 {alerts.slice(1, 4).map((alert) => (
                   <li key={`${alert.taskId}-${alert.message}`} className="flex items-start gap-1.5 text-[11px] text-muted">
-                    <AlertTriangle className="mt-0.5 size-3 shrink-0 text-warn" aria-hidden="true" />
+                    <AlertTriangle className="mt-0.5 size-3 shrink-0 text-ink" aria-hidden="true" />
                     <span className="line-clamp-2">{alert.message}</span>
                   </li>
                 ))}
@@ -200,10 +200,10 @@ export default function IncomingCallModal({ testSignal, voice, onCompleteTask })
           )}
 
           {checkedAt ? (
-            <p className="mt-2 text-[10px] text-line-strong">checked {relativeTime(checkedAt)}</p>
+            <p className="mt-2 text-[11px] text-line-strong">checked {relativeTime(checkedAt)}</p>
           ) : null}
-          {pollError ? <p className="mt-2 text-[11px] text-warn">Watchdog: {pollError}</p> : null}
-          {actionError ? <p className="mt-2 text-[11px] text-bad">{actionError}</p> : null}
+          {pollError ? <p className="mt-2 text-[11px] text-ink">Watchdog: {pollError}</p> : null}
+          {actionError ? <p className="mt-2 text-[11px] text-ink">{actionError}</p> : null}
         </div>
 
         <div className="mt-3 grid grid-cols-3 gap-2">
@@ -211,7 +211,7 @@ export default function IncomingCallModal({ testSignal, voice, onCompleteTask })
             type="button"
             onClick={markDone}
             disabled={busy || !primary}
-            className="tap inline-flex flex-col items-center justify-center gap-1 rounded-2xl border border-good/35 bg-good/10 py-2 text-[10px] font-medium text-good transition-all duration-300 hover:bg-good/20 disabled:opacity-40"
+            className="tap inline-flex flex-col items-center justify-center gap-1 rounded-2xl border border-line-strong bg-surface py-2 text-[11px] font-medium text-ink transition-colors duration-150 hover:bg-raised disabled:opacity-40"
           >
             {busy ? <Spinner className="size-4" /> : <CheckCheck className="size-4" aria-hidden="true" />}
             Mark done
@@ -219,7 +219,7 @@ export default function IncomingCallModal({ testSignal, voice, onCompleteTask })
           <button
             type="button"
             onClick={snooze}
-            className="tap inline-flex flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-active/25 py-2 text-[10px] font-medium text-body transition-all duration-300 hover:bg-active/40"
+            className="tap inline-flex flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-active/25 py-2 text-[11px] font-medium text-body transition-colors duration-150 hover:bg-active/40"
           >
             <Clock className="size-4" aria-hidden="true" />
             Snooze 30m
@@ -227,14 +227,14 @@ export default function IncomingCallModal({ testSignal, voice, onCompleteTask })
           <button
             type="button"
             onClick={close}
-            className="tap inline-flex flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-active/25 py-2 text-[10px] font-medium text-muted transition-all duration-300 hover:text-ink"
+            className="tap inline-flex flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-active/25 py-2 text-[11px] font-medium text-muted transition-colors duration-150 hover:text-ink"
           >
             <PhoneOff className="size-4" aria-hidden="true" />
             Dismiss
           </button>
         </div>
 
-        <p className="mt-2 text-center text-[10px] text-line-strong">
+        <p className="mt-2 text-center text-[11px] text-line-strong">
           Watchdog re-checks every 60 seconds.
         </p>
       </div>

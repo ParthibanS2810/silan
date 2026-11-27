@@ -1,35 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AudioLines,
-  CalendarClock,
-  CheckCircle2,
-  Flame,
-  GitPullRequest,
-  Globe2,
   Loader2,
   Mic,
   MicOff,
-  PhoneCall,
-  RotateCcw,
   Send,
-  Sparkles,
   Square,
-  Timer,
-  TriangleAlert,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import BrandEmblem from './BrandEmblem.jsx';
-import { Badge, Spinner } from './ui.jsx';
-import {
-  LANGUAGES,
-  TAMIL_STYLES,
-  TASK_LANGUAGES,
-  needsTamilStyle,
-} from '../lib/languages.js';
+import { Spinner } from './ui.jsx';
+import { LANGUAGES, TAMIL_STYLES, TASK_LANGUAGES, needsTamilStyle } from '../lib/languages.js';
 import {
   formatTimeSlot,
-  greeting,
   isOverdue,
   longDate,
   mergeText,
@@ -44,17 +28,14 @@ const EXAMPLES = [
 ];
 
 const SELECT_CLASS =
-  'rounded-lg border border-line bg-active/25 px-1.5 py-1 text-[10px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none';
+  'rounded-lg border border-line bg-surface px-2 py-1 text-[11px] text-body transition-colors duration-150 focus:border-line-strong focus:outline-none';
 
-function Metric({ label, value, hint, tone = 'text-ink', icon: Icon }) {
+function Metric({ label, value, hint }) {
   return (
-    <div className="min-w-0">
-      <div className="flex items-center gap-1.5 text-[9.5px] font-medium uppercase tracking-[0.14em] text-muted">
-        {Icon ? <Icon className={`size-3 ${tone}`} aria-hidden="true" /> : null}
-        {label}
-      </div>
-      <p className={`mt-0.5 font-mono text-lg font-medium leading-none tabular-nums ${tone}`}>{value}</p>
-      {hint ? <p className="mt-0.5 truncate text-[9.5px] text-line-strong">{hint}</p> : null}
+    <div>
+      <dt className="text-[11px] text-muted">{label}</dt>
+      <dd className="mt-0.5 font-mono text-[22px] leading-none tabular-nums text-ink">{value}</dd>
+      {hint ? <dd className="mt-1 text-[11px] text-muted">{hint}</dd> : null}
     </div>
   );
 }
@@ -64,12 +45,12 @@ function MessageBubble({ message }) {
   return (
     <div className={`flex animate-reveal ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div
-        className={`max-w-[88%] rounded-2xl border px-3.5 py-2.5 text-[13.5px] leading-6 ${
+        className={`max-w-[88%] rounded-2xl border px-4 py-3 text-[13px] leading-6 ${
           isUser
-            ? 'rounded-br-md border-accent/25 bg-gradient-to-br from-accent/25 via-accent/10 to-amber/[0.06] text-ink'
+            ? 'border-line bg-raised text-ink'
             : message.error
-              ? 'rounded-bl-md border-bad/30 bg-bad/10 text-bad'
-              : 'neu-inset rounded-bl-md text-body'
+              ? 'border-line-strong bg-surface text-ink'
+              : 'border-line bg-surface text-body'
         }`}
       >
         <p className="whitespace-pre-wrap break-words">{message.text}</p>
@@ -86,11 +67,9 @@ export default function Workspace({
   sending,
   onSend,
   voice,
-  model,
   issues,
   importedNumbers,
   onOpenGitHub,
-  onTestCall,
   replyLanguage,
   tamilStyle,
   taskLanguage,
@@ -110,7 +89,6 @@ export default function Workspace({
     [schedule, date],
   );
 
-  // Proactive guard: what is slipping, what is unscheduled, is the day overloaded?
   const guard = useMemo(() => {
     const overdue = tasks.filter(isOverdue);
     const openIssues = (issues?.issues ?? []).filter((issue) => issue.state === 'open');
@@ -131,7 +109,6 @@ export default function Workspace({
   const blockerCount =
     guard.overdue.length + guard.unscheduledIssues.length + (guard.overflow ? 1 : 0);
 
-  // Auto-expanding composer, so a long spoken sentence stays visible.
   useEffect(() => {
     const node = textareaRef.current;
     if (!node) return;
@@ -154,7 +131,6 @@ export default function Workspace({
   const startMic = () => {
     prefixRef.current = input.trim();
     voice.startListening({
-      // Stream every partial straight into the visible textarea.
       onTranscriptChange: (live) => setInput(mergeText(prefixRef.current, live)),
       onFinalTranscript: (transcript) => {
         setInput(mergeText(prefixRef.current, transcript));
@@ -164,46 +140,23 @@ export default function Workspace({
   };
 
   return (
-    <div className="flex h-[calc(100svh-10rem)] min-h-0 flex-col gap-2.5 md:h-[calc(100svh-5rem)] md:gap-3">
-      {/* Proactive focus brief: overdue / unscheduled / overflow */}
-      <section className="neu flex flex-wrap items-center gap-2 rounded-3xl px-3.5 py-2.5">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-ink">
-          <Sparkles className="size-3.5 text-accent-soft" aria-hidden="true" />
-          Daily focus
+    <div className="flex h-[calc(100svh-10rem)] min-h-0 flex-col gap-3 md:h-[calc(100svh-5rem)]">
+      {/* Attention line: quiet text, one action */}
+      <section className="neu flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-5 py-3 text-[11px]">
+        <span className="font-medium text-ink">
+          {blockerCount ? 'Needs attention' : 'Day is clear'}
         </span>
-
-        <Badge tone={blockerCount ? 'warn' : 'good'}>
-          {blockerCount ? `${blockerCount} to handle` : 'all clear'}
-        </Badge>
-
         {guard.overdue.length ? (
-          <span
-            title={guard.overdue.map((task) => task.title).slice(0, 3).join(' · ')}
-            className="inline-flex items-center gap-1 rounded-full border border-bad/30 bg-bad/10 px-2 py-0.5 font-mono text-[10px] text-bad"
-          >
-            <Flame className="size-3" aria-hidden="true" />
-            {guard.overdue.length} overdue
-          </span>
+          <span className="text-muted">{guard.overdue.length} overdue</span>
         ) : null}
-
         {guard.unscheduledIssues.length ? (
-          <button
-            type="button"
-            onClick={onOpenGitHub}
-            className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-active/40 px-2 py-0.5 font-mono text-[10px] text-body transition-all duration-300 hover:border-line-strong hover:text-ink"
-          >
-            <GitPullRequest className="size-3" aria-hidden="true" />
-            {guard.unscheduledIssues.length} GitHub unscheduled
+          <button type="button" onClick={onOpenGitHub} className="text-muted hover:text-ink">
+            {guard.unscheduledIssues.length} GitHub issues unscheduled
           </button>
         ) : null}
-
         {guard.overflow ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber/30 bg-amber/10 px-2 py-0.5 font-mono text-[10px] text-amber">
-            <TriangleAlert className="size-3" aria-hidden="true" />
-            {minutesLabel(guard.plannedMinutes)} planned
-          </span>
+          <span className="text-muted">{minutesLabel(guard.plannedMinutes)} planned</span>
         ) : null}
-
         {blockerCount ? (
           <button
             type="button"
@@ -213,128 +166,88 @@ export default function Workspace({
               )
             }
             disabled={sending}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/15 px-2.5 py-1 text-[10.5px] font-medium text-accent-soft transition-all duration-300 hover:bg-accent/25 disabled:opacity-40"
+            className="ml-auto text-[11px] text-ink underline underline-offset-4 disabled:opacity-40"
           >
-            <RotateCcw className="size-3" aria-hidden="true" />
-            Auto-Rebalance Day
+            Rebalance day
           </button>
         ) : null}
       </section>
 
-      {/* Compact briefing */}
-      <header className="neu shrink-0 rounded-3xl px-4 py-3">
-        <div className="flex flex-wrap items-start justify-between gap-2.5">
+      {/* Page header: context, not a greeting */}
+      <header className="neu shrink-0 rounded-3xl px-5 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[9.5px] font-medium uppercase tracking-[0.2em] text-accent-soft">
+            <p className="text-[11px] text-muted">Workspace</p>
+            <h1 className="mt-1 truncate text-xl font-medium tracking-tight text-ink">
               {longDate()}
-            </p>
-            <h1 className="mt-0.5 truncate text-lg font-semibold tracking-tight text-ink md:text-xl">
-              {greeting()}, here is your day.
             </h1>
-            <p className="mt-0.5 truncate font-mono text-[9.5px] text-muted">
-              {model ?? 'gemini'} · {date}
-            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={onOpenGitHub}
+              className="text-[12px] text-muted transition-colors duration-150 hover:text-ink"
+            >
+              GitHub <span className="font-mono tabular-nums">{guard.openIssueCount}</span>
+            </button>
             <button
               type="button"
               onClick={() => onSend('Plan my day.')}
               disabled={sending || stats.pending === 0}
-              className="inline-flex items-center gap-1.5 cta min-h-11 rounded-2xl px-3 py-1.5 text-[11px] font-semibold disabled:opacity-40 disabled:shadow-none"
+              className="cta tap inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-medium disabled:opacity-40"
             >
-              {sending ? <Spinner className="size-3" /> : <Sparkles className="size-3" aria-hidden="true" />}
+              {sending ? <Spinner className="size-3.5" /> : null}
               Plan my day
             </button>
-
-            <button
-              type="button"
-              onClick={onOpenGitHub}
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-line px-2.5 py-1.5 text-[10.5px] text-muted transition-all duration-300 hover:border-line-strong hover:text-ink"
-            >
-              <GitPullRequest className="size-3.5" aria-hidden="true" />
-              <span className="font-mono">{guard.openIssueCount}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onTestCall}
-              aria-label="Test agent call"
-              className="inline-flex items-center justify-center rounded-2xl border border-line px-2 py-1.5 text-muted transition-all duration-300 hover:border-line-strong hover:text-ink"
-            >
-              <PhoneCall className="size-3.5" aria-hidden="true" />
-            </button>
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-2.5">
+        <dl className="mt-4 flex flex-wrap items-start gap-x-10 gap-y-3 border-t border-line pt-4">
+          <Metric label="Done" value={stats.completed} hint={`of ${stats.total}`} />
+          <Metric label="Pending" value={stats.pending} hint={minutesLabel(stats.pendingMinutes)} />
           <Metric
-            icon={CheckCircle2}
-            label="Done"
-            value={stats.completed}
-            hint={`of ${stats.total}`}
-            tone="text-good"
-          />
-          <Metric icon={Timer} label="Pending" value={stats.pending} hint={minutesLabel(stats.pendingMinutes)} />
-          <Metric
-            icon={Flame}
-            label="High"
+            label="High priority"
             value={stats.highPriority}
             hint={stats.overdue ? `${stats.overdue} overdue` : 'none overdue'}
-            tone={stats.highPriority ? 'text-amber' : 'text-ink'}
           />
 
-          <div className="hidden min-w-0 items-center gap-1.5 md:ml-auto md:flex">
-            <CalendarClock className="size-3 shrink-0 text-line-strong" aria-hidden="true" />
-            <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto">
-              {todayBlocks.length ? (
-                todayBlocks.slice(0, 5).map((block) => (
-                  <span
-                    key={block.id}
-                    title={block.title}
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] transition-all duration-300 ${
-                      block.block_type === 'break'
-                        ? 'border-line text-line-strong'
-                        : 'border-line-strong bg-active/25 text-body'
-                    }`}
-                  >
-                    <span className="font-mono text-[8.5px] text-muted">
-                      {formatTimeSlot(block.time_slot).split(' – ')[0]}
-                    </span>
-                    <span className="max-w-[7rem] truncate">{block.title}</span>
-                  </span>
-                ))
-              ) : (
-                <span className="text-[9.5px] text-line-strong">No blocks yet.</span>
-              )}
+          {todayBlocks.length ? (
+            <div className="ml-auto hidden max-w-[18rem] text-right md:block">
+              <p className="text-[11px] text-muted">Planned today</p>
+              <p className="mt-1 truncate font-mono text-[11px] text-body">
+                {todayBlocks
+                  .slice(0, 3)
+                  .map((block) => `${formatTimeSlot(block.time_slot).split(' – ')[0]} ${block.title}`)
+                  .join(' · ')}
+              </p>
             </div>
-          </div>
-        </div>
+          ) : null}
+        </dl>
       </header>
 
-      {/* Conversation stream */}
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5">
+      {/* Conversation */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
         <div
           ref={feedRef}
-          className="rubber-band neu flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-3xl px-3.5 py-3 md:gap-3 md:px-4 md:py-3.5"
+          className="rubber-band neu flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-3xl px-5 py-4"
         >
           {messages.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-start gap-2 px-2 py-2 text-center md:justify-center md:gap-2.5 md:py-6">
-              <BrandEmblem className="size-9 md:size-10" />
+            <div className="flex flex-1 flex-col items-center justify-start gap-4 px-2 py-4 text-center md:justify-center">
+              <BrandEmblem className="size-12" />
               <div>
-                <p className="text-[13px] font-medium text-ink">Tell SILAN what needs doing</p>
-                <p className="mx-auto mt-0.5 max-w-sm text-[11px] leading-5 text-muted">
-                  Plain language in — English, Tamil or Tanglish — and validated tool calls run
-                  against your own local database.
+                <p className="text-[14px] font-medium text-ink">Tell SILAN what needs doing</p>
+                <p className="mx-auto mt-1 max-w-sm text-[12px] leading-5 text-muted">
+                  English, Tamil or Tanglish in — validated tool calls against your own database.
                 </p>
               </div>
-              <div className="flex w-full max-w-md flex-col gap-1">
+              <div className="flex w-full max-w-md flex-col gap-2">
                 {EXAMPLES.map((example) => (
                   <button
                     key={example}
                     type="button"
                     onClick={() => setInput(example)}
-                    className="neu-soft neu-hover rounded-2xl px-2.5 py-1.5 text-left text-[10.5px] leading-4 text-muted hover:text-body"
+                    className="rounded-xl border border-line bg-surface px-3 py-2 text-left text-[11px] leading-5 text-muted transition-colors duration-150 hover:text-body"
                   >
                     {example}
                   </button>
@@ -346,22 +259,20 @@ export default function Workspace({
           )}
 
           {sending ? (
-            <div className="flex items-center gap-2 px-1 text-[10.5px] text-muted">
-              <Loader2 className="size-3.5 animate-spin text-amethyst-soft" aria-hidden="true" />
-              working through your tools…
+            <div className="flex items-center gap-2 px-1 text-[11px] text-muted">
+              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+              Working through your tools
             </div>
           ) : null}
         </div>
 
-        {/* Composer capsule with compact language controls */}
+        {/* Composer */}
         <div className="neu rounded-3xl p-2">
-          <div className="flex flex-wrap items-center gap-1.5 px-1.5 pb-1">
-            <Globe2 className="size-3 text-line-strong" aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-2 px-2 pb-1.5">
             <select
               value={replyLanguage}
               onChange={(event) => onReplyLanguageChange?.(event.target.value)}
               aria-label="Reply language"
-              title="Language SILAN speaks back to you"
               className={SELECT_CLASS}
             >
               {LANGUAGES.map((option) => (
@@ -376,7 +287,6 @@ export default function Workspace({
                 value={tamilStyle}
                 onChange={(event) => onTamilStyleChange?.(event.target.value)}
                 aria-label="Tamil register"
-                title="Tamil register for replies"
                 className={SELECT_CLASS}
               >
                 {TAMIL_STYLES.map((option) => (
@@ -387,17 +297,15 @@ export default function Workspace({
               </select>
             ) : null}
 
-            <span className="ml-1 text-[8.5px] uppercase tracking-[0.12em] text-line-strong">tasks</span>
             <select
               value={taskLanguage}
               onChange={(event) => onTaskLanguageChange?.(event.target.value)}
               aria-label="Board task language"
-              title="Language stored task titles are written in"
               className={SELECT_CLASS}
             >
               {TASK_LANGUAGES.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  Tasks: {option.label}
                 </option>
               ))}
             </select>
@@ -416,24 +324,24 @@ export default function Workspace({
               }}
               rows={1}
               disabled={sending}
-              placeholder={sending ? 'waiting for this turn…' : 'Ask, plan, or speak…'}
-              className="max-h-[10.5rem] min-h-[2.5rem] flex-1 resize-none bg-transparent px-2.5 py-1.5 text-[13px] leading-6 text-ink placeholder:text-line-strong focus:outline-none disabled:opacity-60"
+              placeholder="Ask, plan, or speak"
+              className="max-h-[10.5rem] min-h-[2.75rem] flex-1 resize-none bg-transparent px-2 py-2 text-[13px] leading-6 text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
             />
 
-            <div className="flex shrink-0 items-center gap-1 pb-0.5">
+            <div className="flex shrink-0 items-center gap-1.5 pb-0.5">
               {voice.ttsSupported ? (
                 <button
                   type="button"
                   onClick={() => voice.setAutoSpeak(!voice.autoSpeak)}
                   aria-pressed={voice.autoSpeak}
                   aria-label={voice.autoSpeak ? 'Mute spoken replies' : 'Speak replies aloud'}
-                  className={`inline-flex size-11 items-center justify-center rounded-2xl border transition-all duration-300 ${
+                  className={`inline-flex size-11 items-center justify-center rounded-xl border transition-colors duration-150 ${
                     voice.autoSpeak
-                      ? 'border-amethyst/40 bg-amethyst/15 text-amethyst-soft'
+                      ? 'border-line-strong bg-raised text-ink'
                       : 'border-line text-muted hover:text-ink'
                   }`}
                 >
-                  {voice.autoSpeak ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}
+                  {voice.autoSpeak ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
                 </button>
               ) : null}
 
@@ -442,9 +350,9 @@ export default function Workspace({
                   type="button"
                   onClick={voice.stopSpeaking}
                   aria-label="Stop speaking"
-                  className="inline-flex size-11 items-center justify-center rounded-2xl border border-line text-muted transition-all duration-300 hover:text-ink"
+                  className="inline-flex size-11 items-center justify-center rounded-xl border border-line text-muted transition-colors duration-150 hover:text-ink"
                 >
-                  <Square className="size-3" />
+                  <Square className="size-3.5" />
                 </button>
               ) : null}
 
@@ -454,20 +362,20 @@ export default function Workspace({
                   onClick={voice.listening ? voice.stopListening : startMic}
                   disabled={sending}
                   aria-label={voice.listening ? 'Stop listening' : 'Speak your command'}
-                  className={`inline-flex size-8 items-center justify-center rounded-2xl border transition-all duration-300 disabled:opacity-40 ${
+                  className={`inline-flex size-11 items-center justify-center rounded-xl border transition-colors duration-150 disabled:opacity-40 ${
                     voice.listening
-                      ? 'border-accent/50 bg-accent/20 text-accent-soft'
-                      : 'border-line text-muted hover:border-line-strong hover:text-ink'
+                      ? 'border-line-strong bg-raised text-ink'
+                      : 'border-line text-muted hover:text-ink'
                   }`}
                 >
-                  <Mic className="size-3.5" />
+                  <Mic className="size-4" />
                 </button>
               ) : (
                 <span
-                  title="Speech recognition is unavailable in this browser (iOS Safari). Typing works."
-                  className="inline-flex size-11 items-center justify-center rounded-2xl border border-line text-line-strong"
+                  title="Speech recognition is unavailable in this browser. Typing works."
+                  className="inline-flex size-11 items-center justify-center rounded-xl border border-line text-muted"
                 >
-                  <MicOff className="size-3.5" />
+                  <MicOff className="size-4" />
                 </span>
               )}
 
@@ -476,27 +384,25 @@ export default function Workspace({
                 onClick={submit}
                 disabled={sending || !input.trim()}
                 aria-label="Send message"
-                className="cta inline-flex size-11 items-center justify-center rounded-2xl disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+                className="cta inline-flex size-11 items-center justify-center rounded-xl disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {sending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+                {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
               </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 px-2.5">
+          <div className="flex items-center gap-2 px-2 pt-1">
             {voice.listening ? (
-              <span className="inline-flex items-center gap-1.5 font-mono text-[9.5px] text-accent-soft">
-                <AudioLines className="size-3" aria-hidden="true" />
-                listening… pause 3.5s to finish
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+                <AudioLines className="size-3.5" aria-hidden="true" />
+                Listening — pause to finish
               </span>
             ) : voice.sttError ? (
-              <span className="text-[9.5px] text-amber">{voice.sttError}</span>
+              <span className="text-[11px] text-ink">{voice.sttError}</span>
             ) : voice.ttsError ? (
-              <span className="text-[9.5px] text-amber">{voice.ttsError}</span>
+              <span className="text-[11px] text-ink">{voice.ttsError}</span>
             ) : (
-              <span className="text-[9.5px] text-line-strong">
-                Enter sends · Shift+Enter newline · one request at a time
-              </span>
+              <span className="text-[11px] text-muted">Enter to send · Shift+Enter for a new line</span>
             )}
           </div>
         </div>

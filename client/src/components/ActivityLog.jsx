@@ -20,7 +20,7 @@ export default function ActivityLog({ logs, loading, onRefresh }) {
           type="button"
           onClick={onRefresh}
           disabled={loading}
-          className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line bg-active/25 px-3 py-1.5 text-[12px] text-body transition-all duration-300 hover:border-line-strong hover:bg-active/40 disabled:opacity-40"
+          className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line bg-active/25 px-3 py-1.5 text-[12px] text-body transition-colors duration-150 hover:border-line-strong hover:bg-active/40 disabled:opacity-40"
         >
           {loading ? (
             <Spinner className="size-4" />
@@ -45,7 +45,7 @@ export default function ActivityLog({ logs, loading, onRefresh }) {
             {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-line text-[10px] uppercase tracking-[0.14em] text-muted">
+                <thead className="border-b border-line text-[11px] text-muted">
                   <tr>
                     <th className="px-4 py-2 font-medium">When</th>
                     <th className="px-4 py-2 font-medium">Tool</th>
@@ -90,7 +90,7 @@ export default function ActivityLog({ logs, loading, onRefresh }) {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <ToolChip name={row.tool_name} status={statusOf(row)} />
-                    <span className="font-mono text-[10px] text-line-strong">{relativeTime(row.created_at)}</span>
+                    <span className="font-mono text-[11px] text-line-strong">{relativeTime(row.created_at)}</span>
                   </div>
                   <p className="line-clamp-2 text-xs text-body">{row.user_prompt}</p>
                   <p className="line-clamp-2 font-mono text-[11px] text-muted">

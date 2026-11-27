@@ -30,7 +30,7 @@ export default function QuickDateStrip({ value, onChange, markers, className = '
                 type="button"
                 onClick={() => onChange(option.iso)}
                 aria-pressed={active}
-                className={`rounded-xl px-2.5 py-1 text-[11px] transition-all duration-300 ${
+                className={`rounded-xl px-2.5 py-1 text-[11px] transition-colors duration-150 ${
                   active
                     ? 'bg-active/40 text-ink shadow-sm'
                     : 'text-muted hover:text-body'
@@ -46,7 +46,7 @@ export default function QuickDateStrip({ value, onChange, markers, className = '
           <button
             type="button"
             onClick={() => onChange(today)}
-            className="rounded-xl border border-line px-2 py-1 font-mono text-[10px] text-muted transition-all duration-300 hover:border-line-strong hover:text-ink"
+            className="rounded-xl border border-line px-2 py-1 font-mono text-[11px] text-muted transition-colors duration-150 hover:border-line-strong hover:text-ink"
           >
             {formatDue(value) ?? value}
           </button>
@@ -59,9 +59,9 @@ export default function QuickDateStrip({ value, onChange, markers, className = '
           onClick={() => setOpen((current) => !current)}
           aria-expanded={open}
           aria-label="Pick a specific date"
-          className={`inline-flex items-center gap-1.5 rounded-2xl border px-2.5 py-1.5 text-[11px] transition-all duration-300 ${
+          className={`inline-flex items-center gap-1.5 rounded-2xl border px-2.5 py-1.5 text-[11px] transition-colors duration-150 ${
             open
-              ? 'border-amethyst/40 bg-amethyst/15 text-amethyst-soft'
+              ? 'border-line-strong bg-raised text-ink-soft'
               : 'border-line bg-active/25 text-muted hover:border-line-strong hover:text-ink'
           }`}
         >

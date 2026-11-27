@@ -373,7 +373,7 @@ export default function App() {
             <span className="block text-[15px] font-semibold leading-tight tracking-tight text-ink">
               SILAN
             </span>
-            <span className="block text-[8.5px] leading-[1.5] text-muted">
+            <span className="block text-[11px] leading-[1.35] text-muted">
               Every thread. Every task. Connected.
             </span>
           </span>
@@ -395,10 +395,10 @@ export default function App() {
                 <Icon className={`size-4 ${active ? 'text-accent' : ''}`} aria-hidden="true" />
                 <span className="flex-1 text-left">{item.label}</span>
                 {active ? (
-                  <span className="size-1.5 rounded-full bg-amber" aria-hidden="true" />
+                  <span className="size-1.5 rounded-full bg-raised" aria-hidden="true" />
                 ) : null}
                 {item.badge && openIssueCount ? (
-                  <span className="rounded-full border border-line bg-active/40 px-1.5 py-0.5 font-mono text-[9.5px] text-muted">
+                  <span className="font-mono text-[11px] tabular-nums text-muted">
                     {openIssueCount}
                   </span>
                 ) : null}
@@ -410,19 +410,19 @@ export default function App() {
         <div className="mt-auto space-y-2 pt-4">
           <div className="neu-soft p-1.5">
             <div className="flex items-center gap-2 px-1 py-0.5">
-              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent/35 to-amethyst/35 font-mono text-[10px] font-medium text-ink">
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-raised font-mono text-[11px] font-medium text-ink">
                 SP
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[11.5px] font-medium leading-tight text-ink">
+                <span className="block truncate text-[12px] font-medium leading-tight text-ink">
                   S. Parthiban
                 </span>
-                <span className="block truncate font-mono text-[9.5px] text-muted">spidy</span>
+                <span className="block truncate font-mono text-[11px] text-muted">spidy</span>
               </span>
             </div>
 
             <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line pt-1.5">
-              <span className="pl-1 font-mono text-[9px] text-muted">
+              <span className="pl-1 font-mono text-[11px] text-muted">
                 {theme === 'dark' ? 'Abyssal' : 'Mist White'}
               </span>
               <div className="flex items-center gap-1">
@@ -439,13 +439,13 @@ export default function App() {
                 >
                   <Moon
                     className={`absolute left-1 size-3 transition-colors duration-300 ${
-                      theme === 'dark' ? 'text-amber' : 'text-muted/70'
+                      theme === 'dark' ? 'text-accent' : 'text-muted'
                     }`}
                     aria-hidden="true"
                   />
                   <Sun
                     className={`absolute right-1 size-3 transition-colors duration-300 ${
-                      theme === 'light' ? 'text-amber' : 'text-muted/70'
+                      theme === 'light' ? 'text-accent' : 'text-muted'
                     }`}
                     aria-hidden="true"
                   />
@@ -467,7 +467,7 @@ export default function App() {
                   aria-current={tab === 'settings' ? 'page' : undefined}
                   className={`inline-flex size-8 items-center justify-center rounded-xl border transition-colors duration-300 ${
                     tab === 'settings'
-                      ? 'border-amethyst/40 bg-amethyst/15 text-amethyst-soft'
+                      ? 'border-line-strong bg-raised text-ink-soft'
                       : 'border-line text-muted hover:text-ink'
                   }`}
                 >
@@ -477,13 +477,12 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 px-1 font-mono text-[9px] text-muted">
+          <div className="flex items-center gap-1.5 px-1 font-mono text-[11px] text-muted">
             <Circle
-              className={`size-1.5 ${healthy ? 'fill-good text-good' : 'fill-bad text-bad'}`}
+              className={`size-1.5 ${healthy ? 'fill-good text-ink' : 'fill-bad text-ink'}`}
               aria-hidden="true"
             />
-            {healthy ? 'backend live' : 'backend offline'}
-            <span className="truncate text-line-strong">· {health?.model ?? 'gemini'}</span>
+            {healthy ? 'Backend live' : 'Backend offline'}
           </div>
         </div>
       </aside>
@@ -492,17 +491,17 @@ export default function App() {
         {/* Mobile top bar */}
         <header className="pt-safe sticky top-0 z-20 flex items-center justify-between border-b border-line bg-canvas/90 px-3 py-2.5 md:hidden">
           <button type="button" onClick={() => navigate('workspace')} className="flex items-center gap-2">
-            <BrandEmblem className="size-8" glow={false} />
+            <BrandEmblem className="size-8" />
             <span className="text-left">
               <span className="block text-[13px] font-semibold leading-tight tracking-tight text-ink">
                 SILAN
               </span>
-              <span className="block font-mono text-[9px] text-muted">{date}</span>
+              <span className="block font-mono text-[11px] text-muted">{date}</span>
             </span>
           </button>
-          <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted">
+          <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted">
             <Circle
-              className={`size-1.5 ${healthy ? 'fill-good text-good' : 'fill-bad text-bad'}`}
+              className={`size-1.5 ${healthy ? 'fill-good text-ink' : 'fill-bad text-ink'}`}
               aria-hidden="true"
             />
             {healthy ? 'live' : 'offline'}
@@ -522,7 +521,7 @@ export default function App() {
           {loadError ? (
             <div
               role="alert"
-              className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-bad/30 bg-bad/10 px-3 py-2 text-[12px] text-bad"
+              className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-line-strong bg-surface px-3 py-2 text-[12px] text-ink"
             >
               <span>{loadError}</span>
               <button type="button" onClick={() => refresh()} className="text-[11px] underline underline-offset-2">
@@ -550,7 +549,6 @@ export default function App() {
                   issues={issues}
                   importedNumbers={importedNumbers}
                   onOpenGitHub={() => navigate('github')}
-                  onTestCall={() => setTestCallSignal((value) => value + 1)}
                   replyLanguage={replyLanguage}
                   tamilStyle={tamilStyle}
                   taskLanguage={taskLanguage}
@@ -592,7 +590,7 @@ export default function App() {
                         Live issues assigned to you. Every card opens the exact issue.
                       </p>
                     </div>
-                    <span className="rounded-full border border-good/25 bg-good/10 px-2.5 py-1 font-mono text-[11px] text-good">
+                    <span className="rounded-full border border-good/25 bg-surface px-2.5 py-1 font-mono text-[11px] text-ink">
                       {openIssueCount} open
                     </span>
                   </header>
@@ -621,6 +619,7 @@ export default function App() {
                   onRefreshLogs={loadLogs}
                   onRefreshHealth={loadHealth}
                   onGithubImport={importFromSettings}
+                  onTestCall={() => setTestCallSignal((value) => value + 1)}
                   ttsPersona={ttsPersona}
                   onTtsPersonaChange={changeTtsPersona}
                 />
@@ -641,14 +640,14 @@ export default function App() {
                     type="button"
                     onClick={() => navigate(item.id)}
                     aria-current={active ? 'page' : undefined}
-                    className={`tap relative flex w-full flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[9.5px] transition-colors duration-300 ${
+                    className={`tap relative flex w-full flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[11px] transition-colors duration-300 ${
                       active ? 'text-accent-soft' : 'text-muted'
                     }`}
                   >
                     <Icon className="size-[18px]" aria-hidden="true" />
                     {item.label}
                     {item.badge && openIssueCount ? (
-                      <span className="absolute right-2 top-0.5 font-mono text-[8px] text-good">
+                      <span className="absolute right-2 top-0.5 font-mono text-[8px] text-ink">
                         {openIssueCount}
                       </span>
                     ) : null}

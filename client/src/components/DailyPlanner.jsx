@@ -68,7 +68,7 @@ export default function DailyPlanner({
           <a
             href={api.icsUrl(selectedDate)}
             download={`silan-${selectedDate}.ics`}
-            className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line bg-active/25 px-3 py-1.5 text-[12px] text-body transition-all duration-300 hover:border-line-strong hover:bg-active/40"
+            className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line bg-active/25 px-3 py-1.5 text-[12px] text-body transition-colors duration-150 hover:border-line-strong hover:bg-active/40"
           >
             <CalendarPlus className="size-4 text-accent-soft" aria-hidden="true" />
             Download .ics
@@ -100,7 +100,7 @@ export default function DailyPlanner({
                 type="button"
                 onClick={() => onPlanDay?.(selectedDate)}
                 disabled={sending}
-                className="tap mt-2 inline-flex items-center gap-1.5 rounded-2xl border border-line bg-active/25 px-3 py-1.5 text-[12px] text-body transition-all duration-300 hover:border-line-strong disabled:opacity-40"
+                className="tap mt-2 inline-flex items-center gap-1.5 rounded-2xl border border-line bg-active/25 px-3 py-1.5 text-[12px] text-body transition-colors duration-150 hover:border-line-strong disabled:opacity-40"
               >
                 <Sparkles className="size-4" aria-hidden="true" />
                 Plan my day
@@ -132,7 +132,7 @@ export default function DailyPlanner({
                     }`}
                   />
                   <div
-                    className={`rounded-2xl border px-3 py-2 transition-all duration-300 ${
+                    className={`rounded-2xl border px-3 py-2 transition-colors duration-150 ${
                       isBreak
                         ? 'border-dashed border-line bg-transparent'
                         : 'border-line bg-active/25 hover:border-line-strong hover:bg-active/40'
@@ -181,12 +181,12 @@ export default function DailyPlanner({
                       <div className="h-1 flex-1 overflow-hidden rounded-full bg-recessed">
                         <div
                           className={`h-full rounded-full ${
-                            isBreak ? 'bg-line-strong' : task?.priority === 'high' ? 'bg-gradient-to-r from-accent to-bad/80' : 'bg-gradient-to-r from-amethyst/80 to-accent/70'
+                            isBreak ? 'bg-line-strong' : task?.priority === 'high' ? 'bg-raised to-bad/80' : 'bg-raised'
                           }`}
                           style={{ width: `${width}%` }}
                         />
                       </div>
-                      <span className="w-12 shrink-0 text-right text-[10px] text-line-strong">
+                      <span className="w-12 shrink-0 text-right text-[11px] text-line-strong">
                         {minutesLabel(blockMinutes(block.time_slot))}
                       </span>
                     </div>

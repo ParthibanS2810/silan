@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Badge, Card, EmptyState, ErrorBanner, SectionHeading, Spinner } from './ui.jsx';
+import { Card, EmptyState, ErrorBanner, Spinner } from './ui.jsx';
 import QuickDateStrip from './QuickDateStrip.jsx';
 import { api } from '../lib/api.js';
 import {
@@ -59,16 +59,16 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
         value={draft.title}
         onChange={update('title')}
         placeholder="What needs to happen?"
-        className="w-full rounded-2xl border border-line bg-active/25 px-3 py-2 text-[13px] text-ink placeholder:text-line-strong transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+        className="w-full rounded-2xl border border-line bg-active/25 px-3 py-2 text-[13px] text-ink placeholder:text-line-strong transition-colors duration-300 focus:border-line-strong focus:outline-none"
       />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <label className="block">
-          <span className="mb-1 block text-[11px] uppercase tracking-wide text-muted">Priority</span>
+          <span className="mb-1 block text-[11px] text-muted">Priority</span>
           <select
             value={draft.priority}
             onChange={update('priority')}
-            className="w-full rounded-xl border border-line bg-active/25 px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+            className="w-full rounded-xl border border-line bg-active/25 px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-line-strong focus:outline-none"
           >
             <option value="high">High</option>
             <option value="medium">Medium</option>
@@ -77,17 +77,17 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
         </label>
 
         <label className="block">
-          <span className="mb-1 block text-[11px] uppercase tracking-wide text-muted">Due</span>
+          <span className="mb-1 block text-[11px] text-muted">Due</span>
           <input
             type="date"
             value={draft.dueDate ?? ''}
             onChange={update('dueDate')}
-            className="w-full rounded-xl border border-line bg-active/25 px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+            className="w-full rounded-xl border border-line bg-active/25 px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-line-strong focus:outline-none"
           />
         </label>
 
         <label className="col-span-2 block sm:col-span-1">
-          <span className="mb-1 block text-[11px] uppercase tracking-wide text-muted">Minutes</span>
+          <span className="mb-1 block text-[11px] text-muted">Minutes</span>
           <input
             type="number"
             min={5}
@@ -95,7 +95,7 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
             step={5}
             value={draft.estimatedMinutes}
             onChange={update('estimatedMinutes')}
-            className="w-full rounded-xl border border-line bg-active/25 px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+            className="w-full rounded-xl border border-line bg-active/25 px-2 py-1.5 text-[12px] text-body transition-colors duration-300 focus:border-line-strong focus:outline-none"
           />
         </label>
       </div>
@@ -221,7 +221,7 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
             href={whatsappUrl(statusSummary(tasks))}
             target="_blank"
             rel="noopener noreferrer"
-            className="tap inline-flex items-center gap-1.5 rounded-lg border border-good/40 bg-good/10 px-2.5 py-1.5 text-xs font-medium text-good transition-colors hover:bg-good/20"
+            className="tap inline-flex items-center gap-1.5 rounded-lg border border-good/40 bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-raised"
           >
             <Share2 className="size-4" aria-hidden="true" />
             WhatsApp
@@ -278,7 +278,7 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
         <select
           value={priorityFilter}
           onChange={(event) => setPriorityFilter(event.target.value)}
-          className="rounded-xl border border-line bg-active/25 px-2.5 py-1.5 text-[11px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+          className="rounded-xl border border-line bg-active/25 px-2.5 py-1.5 text-[11px] text-body transition-colors duration-300 focus:border-line-strong focus:outline-none"
         >
           {PRIORITY_FILTERS.map((filter) => (
             <option key={filter.value} value={filter.value}>
@@ -290,9 +290,9 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
 
       {tasks.length > 0 && tasks.every((task) => task.status === 'completed') ? (
         <Card className="animate-celebrate border-good/40 p-4 text-center">
-          <p className="text-[13px] font-semibold text-good">Every task is done. Day closed.</p>
+          <p className="text-[13px] font-semibold text-ink">Every task is done</p>
           <p className="mt-1 text-[11px] text-muted">
-            {tasks.length} task{tasks.length === 1 ? '' : 's'} completed — nothing left on the thread.
+            {tasks.length} task{tasks.length === 1 ? '' : 's'} completed
           </p>
         </Card>
       ) : null}
@@ -352,8 +352,8 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
                     aria-label={done ? 'Mark as pending' : 'Mark as done'}
                     className={`tap mt-0.5 inline-flex shrink-0 items-center justify-center rounded-full border transition-colors ${
                       done
-                        ? 'border-good/50 bg-good/15 text-good'
-                        : 'border-line-strong text-line-strong hover:border-good/50 hover:text-good'
+                        ? 'border-good/50 bg-good/15 text-ink'
+                        : 'border-line-strong text-line-strong hover:border-good/50 hover:text-ink'
                     }`}
                   >
                     {busy ? (
@@ -374,11 +374,9 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
                       >
                         {task.title}
                       </p>
-                      <Badge tone={task.priority === 'high' ? 'bad' : task.priority === 'low' ? 'good' : 'warn'}>
-                        {meta.label}
-                      </Badge>
-                      {task.source === 'github' ? <Badge tone="accent">GitHub</Badge> : null}
-                      {overdue ? <Badge tone="bad">Overdue</Badge> : null}
+                      <span className={`text-[11px] ${task.priority === 'high' ? 'text-ink' : 'text-muted'}`}>{meta.label}</span>
+                      
+                      {overdue ? <span className="text-[11px] text-ink">Overdue</span> : null}
                     </div>
 
                     {task.description ? (
@@ -387,7 +385,7 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-muted">
                       {due ? (
-                        <span className={`inline-flex items-center gap-1 ${overdue ? 'text-bad' : ''}`}>
+                        <span className={`inline-flex items-center gap-1 ${overdue ? 'text-ink' : ''}`}>
                           <CalendarDays className="size-3" aria-hidden="true" />
                           {due}
                         </span>
@@ -417,7 +415,7 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
                           setConfirmId(null);
                           run(task.id, () => api.deleteTask(task.id));
                         }}
-                        className="rounded-lg border border-bad/50 bg-bad/15 px-2 py-1 text-[11px] font-medium text-bad"
+                        className="rounded-lg border border-bad/50 bg-bad/15 px-2 py-1 text-[11px] font-medium text-ink"
                       >
                         Sure?
                       </button>
@@ -429,7 +427,7 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
                           setTimeout(() => setConfirmId((current) => (current === task.id ? null : current)), 4000);
                         }}
                         aria-label={`Delete ${task.title}`}
-                        className="tap inline-flex items-center justify-center rounded-lg border border-transparent px-2 text-muted hover:border-line hover:text-bad"
+                        className="tap inline-flex items-center justify-center rounded-lg border border-transparent px-2 text-muted hover:border-line hover:text-ink"
                       >
                         <Trash2 className="size-4" aria-hidden="true" />
                       </button>
@@ -442,21 +440,6 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
         })}
       </div>
 
-      <Card className="p-4" interactive>
-        <SectionHeading
-          title="One-tap share"
-          description="Send today's status to WhatsApp without copying anything."
-        />
-        <a
-          href={whatsappUrl(statusSummary(tasks))}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="tap inline-flex items-center gap-2 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-body hover:border-line-strong"
-        >
-          <Share2 className="size-4 text-good" aria-hidden="true" />
-          Share status on WhatsApp
-        </a>
-      </Card>
     </div>
   );
 }

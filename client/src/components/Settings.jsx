@@ -23,6 +23,7 @@ export default function Settings({
   onRefreshLogs,
   onRefreshHealth,
   onGithubImport,
+  onTestCall,
   ttsPersona = 'female',
   onTtsPersonaChange,
 }) {
@@ -69,7 +70,7 @@ export default function Settings({
               type="button"
               onClick={() => setSection(option.id)}
               aria-pressed={active}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] transition-all duration-300 ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] transition-colors duration-150 ${
                 active ? 'bg-active/40 text-ink shadow-sm' : 'text-muted hover:text-body'
               }`}
             >
@@ -110,12 +111,12 @@ export default function Settings({
           />
 
           <label className="block">
-            <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Offline fallback voice</span>
+            <span className="mb-1 block text-xs text-muted">Offline fallback voice</span>
             <select
               value={voice.voiceName}
               onChange={(event) => voice.setVoiceName(event.target.value)}
               disabled={!voice.ttsSupported || voice.voices.length === 0}
-              className="w-full rounded-2xl border border-line bg-active/25 px-3 py-2 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none disabled:opacity-50"
+              className="w-full rounded-2xl border border-line bg-active/25 px-3 py-2 text-[12px] text-body transition-colors duration-300 focus:border-line-strong focus:outline-none disabled:opacity-50"
             >
               <option value="">Automatic</option>
               {voice.voices.map((candidate) => (
@@ -127,13 +128,13 @@ export default function Settings({
           </label>
 
           <label className="block">
-            <span className="mb-1 block text-xs uppercase tracking-wide text-muted">
+            <span className="mb-1 block text-xs text-muted">
               Neural voice persona
             </span>
             <select
               value={ttsPersona}
               onChange={(event) => onTtsPersonaChange?.(event.target.value)}
-              className="w-full rounded-2xl border border-line bg-active/25 px-3 py-2 text-[12px] text-body transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+              className="w-full rounded-2xl border border-line bg-active/25 px-3 py-2 text-[12px] text-body transition-colors duration-300 focus:border-line-strong focus:outline-none"
             >
               {TTS_PERSONAS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -141,13 +142,13 @@ export default function Settings({
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-[10.5px] leading-4 text-muted">
+            <p className="mt-1 text-[11px] leading-4 text-muted">
               Natural neural speech from <code className="text-body">/api/tts</code>
               (Pallavi / Valluvar for Tamil, Neerja / Prabhat for English). The browser voice is used
               only when the server is unreachable.
             </p>
             {voice.ttsError ? (
-              <p className="mt-1 text-[10.5px] text-amber">{voice.ttsError}</p>
+              <p className="mt-1 text-[11px] text-ink">{voice.ttsError}</p>
             ) : null}
           </label>
 
@@ -156,7 +157,7 @@ export default function Settings({
               type="button"
               disabled={!voice.ttsSupported}
               onClick={() => voice.speak('SILAN voice check. Your schedule is up to date.')}
-              className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line bg-active/25 px-3 py-1.5 text-[12px] text-body transition-all duration-300 hover:border-line-strong hover:bg-active/40 disabled:opacity-40"
+              className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line bg-active/25 px-3 py-1.5 text-[12px] text-body transition-colors duration-150 hover:border-line-strong hover:bg-active/40 disabled:opacity-40"
             >
               <PlayCircle className="size-4" aria-hidden="true" />
               Test voice
@@ -165,10 +166,19 @@ export default function Settings({
               type="button"
               onClick={voice.stopSpeaking}
               disabled={!voice.speaking}
-              className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line px-3 py-1.5 text-[12px] text-muted transition-all duration-300 hover:text-ink disabled:opacity-40"
+              className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line px-3 py-1.5 text-[12px] text-muted transition-colors duration-150 hover:text-ink disabled:opacity-40"
             >
               Stop speaking
             </button>
+            {onTestCall ? (
+              <button
+                type="button"
+                onClick={onTestCall}
+                className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line px-3 py-1.5 text-[12px] text-muted transition-colors duration-150 hover:text-ink"
+              >
+                Preview call card
+              </button>
+            ) : null}
           </div>
 
           {!voice.sttSupported ? (
@@ -190,15 +200,15 @@ export default function Settings({
 
         <dl className="grid gap-3 sm:grid-cols-2">
           <div>
-            <dt className="text-[11px] uppercase tracking-wide text-muted">Active model</dt>
+            <dt className="text-[11px] text-muted">Active model</dt>
             <dd className="mt-0.5 font-mono text-sm text-ink">{health?.model ?? 'unknown'}</dd>
           </div>
           <div>
-            <dt className="text-[11px] uppercase tracking-wide text-muted">Provider</dt>
+            <dt className="text-[11px] text-muted">Provider</dt>
             <dd className="mt-0.5 text-sm text-body">{health?.provider ?? 'gemini'}</dd>
           </div>
           <div className="sm:col-span-2">
-            <dt className="text-[11px] uppercase tracking-wide text-muted">Fallback chain</dt>
+            <dt className="text-[11px] text-muted">Fallback chain</dt>
             <dd className="mt-1 flex flex-wrap gap-1.5">
               {(health?.modelFallbacks ?? []).length ? (
                 health.modelFallbacks.map((name) => (
@@ -230,7 +240,7 @@ export default function Settings({
           <button
             type="button"
             onClick={onRefreshHealth}
-            className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line px-2.5 py-1 text-[11px] text-muted transition-all duration-300 hover:text-ink"
+            className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line px-2.5 py-1 text-[11px] text-muted transition-colors duration-150 hover:text-ink"
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
             Recheck
@@ -259,7 +269,7 @@ export default function Settings({
             onChange={(event) => setRepo(event.target.value)}
             placeholder="owner/repo (optional)"
             aria-label="Repository to sync, owner/repo"
-            className="flex-1 rounded-2xl border border-line bg-active/25 px-3 py-2 font-mono text-[12px] text-body placeholder:text-line-strong transition-colors duration-300 focus:border-amethyst/50 focus:outline-none"
+            className="flex-1 rounded-2xl border border-line bg-active/25 px-3 py-2 font-mono text-[12px] text-body placeholder:text-line-strong transition-colors duration-300 focus:border-line-strong focus:outline-none"
           />
           <button
             type="submit"
@@ -272,7 +282,7 @@ export default function Settings({
         </form>
 
         {result ? (
-          <div className="mt-3 rounded-lg border border-good/30 bg-good/10 px-3 py-2 text-xs text-good">
+          <div className="mt-3 rounded-lg border border-good/30 bg-surface px-3 py-2 text-xs text-ink">
             <p>
               Imported {result.imported} new issue{result.imported === 1 ? '' : 's'}
               {result.scope === 'repo'
@@ -281,7 +291,7 @@ export default function Settings({
               {result.skipped ? ` · ${result.skipped} already synced` : ''}
             </p>
             {result.truncated ? (
-              <p className="mt-1 text-warn">Only the first 100 open issues were checked.</p>
+              <p className="mt-1 text-ink">Only the first 100 open issues were checked.</p>
             ) : null}
             {result.tasks?.length ? (
               <ul className="mt-1 space-y-0.5 font-mono text-[11px] leading-4 opacity-80">

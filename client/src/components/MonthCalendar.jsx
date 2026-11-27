@@ -55,7 +55,7 @@ export default function MonthCalendar({ value, markers, onSelect }) {
           type="button"
           onClick={() => shiftMonth(-1)}
           aria-label="Previous month"
-          className="inline-flex size-7 items-center justify-center rounded-xl border border-line text-muted transition-all duration-300 hover:border-line-strong hover:text-ink"
+          className="inline-flex size-7 items-center justify-center rounded-xl border border-line text-muted transition-colors duration-150 hover:border-line-strong hover:text-ink"
         >
           <ChevronLeft className="size-3.5" />
         </button>
@@ -77,7 +77,7 @@ export default function MonthCalendar({ value, markers, onSelect }) {
           type="button"
           onClick={() => shiftMonth(1)}
           aria-label="Next month"
-          className="inline-flex size-7 items-center justify-center rounded-xl border border-line text-muted transition-all duration-300 hover:border-line-strong hover:text-ink"
+          className="inline-flex size-7 items-center justify-center rounded-xl border border-line text-muted transition-colors duration-150 hover:border-line-strong hover:text-ink"
         >
           <ChevronRight className="size-3.5" />
         </button>
@@ -85,7 +85,7 @@ export default function MonthCalendar({ value, markers, onSelect }) {
 
       <div className="mt-2 grid grid-cols-7 gap-0.5 text-center">
         {WEEKDAYS.map((day, index) => (
-          <span key={`${day}-${index}`} className="py-1 font-mono text-[9px] text-line-strong">
+          <span key={`${day}-${index}`} className="py-1 font-mono text-[11px] text-line-strong">
             {day}
           </span>
         ))}
@@ -102,7 +102,7 @@ export default function MonthCalendar({ value, markers, onSelect }) {
               onClick={() => onSelect(cell.iso)}
               aria-label={cell.iso}
               aria-current={isSelected ? 'date' : undefined}
-              className={`relative flex h-8 items-center justify-center rounded-xl font-mono text-[11px] transition-all duration-200 ${
+              className={`relative flex h-8 items-center justify-center rounded-xl font-mono text-[11px] transition-colors duration-150 ${
                 isSelected
                   ? 'cta font-medium'
                   : cell.inMonth
@@ -115,7 +115,7 @@ export default function MonthCalendar({ value, markers, onSelect }) {
                 <span
                   aria-hidden="true"
                   className={`absolute bottom-1 size-1 rounded-full ${
-                    isSelected ? 'bg-[#0b0b0f]/60' : 'bg-amethyst-soft/80'
+                    isSelected ? 'bg-[#0b0b0f]/60' : 'bg-raised-soft/80'
                   }`}
                 />
               ) : null}
@@ -124,8 +124,8 @@ export default function MonthCalendar({ value, markers, onSelect }) {
         })}
       </div>
 
-      <p className="mt-2 flex items-center gap-1.5 px-1 text-[9.5px] text-line-strong">
-        <span className="size-1 rounded-full bg-amethyst-soft/80" aria-hidden="true" />
+      <p className="mt-2 flex items-center gap-1.5 px-1 text-[11px] text-line-strong">
+        <span className="size-1 rounded-full bg-raised-soft/80" aria-hidden="true" />
         day has tasks due
       </p>
     </div>
