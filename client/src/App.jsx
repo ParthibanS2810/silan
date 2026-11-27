@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock,
   Circle,
   GitPullRequest,
   LayoutDashboard,
   ListChecks,
+  Menu,
   Moon,
   Settings as SettingsIcon,
   Sun,
@@ -65,6 +66,178 @@ function tabFromHash() {
   return TAB_IDS.has(hash) ? hash : 'workspace';
 }
 
+
+/** Keeps one broken view from taking the whole shell down to a blank page. */
+/** Sidebar contents, shared by the desktop rail and the mobile drawer. */
+function SidebarBody({ navigate, tab, theme, setTheme, openIssueCount, healthy, onNavigate }) {
+  return (
+    <>
+        <button
+          type="button"
+          onClick={() => navigate('workspace')}
+          className="flex items-center gap-2.5 rounded-2xl px-1 py-1 text-left"
+        >
+          <BrandEmblem className="size-10" />
+          <span className="min-w-0">
+            <span className="block font-display text-[15px] font-semibold leading-tight tracking-[-0.025em] text-ink">
+              SILAN
+            </span>
+            <span className="block text-[11px] leading-[1.35] text-muted">
+              Every thread. Every task. Connected.
+            </span>
+          </span>
+        </button>
+
+        <nav className="mt-6 space-y-1">
+          {NAV.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => { navigate(item.id); onNavigate?.(); }}
+                className={`tap flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-[13px] ${
+                  active ? 'neu-inset text-ink' : 'text-muted hover:bg-active/25 hover:text-body'
+                }`}
+              >
+                <Icon className={`size-4 ${active ? 'text-accent' : ''}`} aria-hidden="true" />
+                <span className="flex-1 text-left">{item.label}</span>
+                {active ? (
+                  <span className="size-1.5 rounded-full bg-raised" aria-hidden="true" />
+                ) : null}
+                {item.badge && openIssueCount ? (
+                  <span className="font-mono text-[11px] tabular-nums text-muted">
+                    {openIssueCount}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="mt-auto space-y-2 pt-4">
+          <div className="neu-soft p-1.5">
+            <div className="flex items-center gap-2 px-1 py-0.5">
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-raised font-mono text-[11px] font-medium text-ink">
+                SP
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[12px] font-medium leading-tight text-ink">
+                  S. Parthiban
+                </span>
+                <span className="block truncate font-mono text-[11px] text-muted">spidy</span>
+              </span>
+            </div>
+
+            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line pt-1.5">
+              <span className="pl-1 font-mono text-[11px] text-muted">
+                {theme === 'dark' ? 'Abyssal' : 'Mist White'}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                  role="switch"
+                  aria-checked={theme === 'light'}
+                  aria-label={
+                    theme === 'dark' ? 'Switch to Mist White theme' : 'Switch to Abyssal Dark theme'
+                  }
+                  title={theme === 'dark' ? 'Mist White' : 'Abyssal Dark'}
+                  className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-line bg-recessed"
+                >
+                  <Moon
+                    className={`absolute left-1 size-3 transition-colors duration-300 ${
+                      theme === 'dark' ? 'text-accent' : 'text-muted'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <Sun
+                    className={`absolute right-1 size-3 transition-colors duration-300 ${
+                      theme === 'light' ? 'text-accent' : 'text-muted'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0.5 size-5 rounded-full bg-surface shadow-[var(--shadow-raised)]"
+                    style={{
+                      left: '2px',
+                      transform: theme === 'light' ? 'translateX(21px)' : 'translateX(0)',
+                      transition: 'transform 300ms var(--ease-spring)',
+                    }}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { navigate('settings'); onNavigate?.(); }}
+                  aria-label="Open settings"
+                  aria-current={tab === 'settings' ? 'page' : undefined}
+                  className={`inline-flex size-8 items-center justify-center rounded-xl border transition-colors duration-300 ${
+                    tab === 'settings'
+                      ? 'border-line-strong bg-raised text-ink-soft'
+                      : 'border-line text-muted hover:text-ink'
+                  }`}
+                >
+                  <SettingsIcon className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 px-1 font-mono text-[11px] text-muted">
+            <Circle
+              className={`size-1.5 ${healthy ? 'fill-good text-ink' : 'fill-bad text-ink'}`}
+              aria-hidden="true"
+            />
+            {healthy ? 'Backend live' : 'Backend offline'}
+          </div>
+        </div>
+</>
+  );
+}
+
+export class ViewErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+    this.reload = this.reload.bind(this);
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('[silan] view crashed:', error, info?.componentStack);
+  }
+
+  reload() {
+    this.setState({ error: null });
+  }
+
+  render() {
+    const { error } = this.state;
+    if (!error) return this.props.children;
+
+    return (
+      <section className="neu rounded-3xl p-6">
+        <p className="text-[13px] font-medium text-ink">This view hit an error</p>
+        <p className="mt-1 text-[11px] text-muted">
+          The rest of SILAN is still running. Reload the view to try again.
+        </p>
+        <pre className="mt-3 overflow-x-auto rounded-xl border border-line bg-recessed p-3 font-mono text-[11px] leading-5 text-body">
+          {String(error?.message ?? error)}
+        </pre>
+        <button type="button" onClick={this.reload} className="cta mt-4 rounded-xl px-3 py-2 text-[12px] font-medium">
+          Reload view
+        </button>
+      </section>
+    );
+  }
+}
+
 export default function App() {
   const [tab, setTab] = useState(tabFromHash);
   const [tasks, setTasks] = useState([]);
@@ -95,6 +268,7 @@ export default function App() {
   const [integrations, setIntegrations] = useState(null);
   const [meetings, setMeetings] = useState([]);
   const [booting, setBooting] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Theme lives on <html data-theme> so every CSS token flips at once.
   useEffect(() => {
@@ -308,16 +482,27 @@ export default function App() {
    * tools before a network error surfaces.
    */
   const sendMessage = useCallback(
-    async (rawText) => {
+    async (rawText, options = {}) => {
       const text = String(rawText ?? '').trim();
       if (!text || sendingRef.current) return null;
 
+      const editId = options?.editId ?? null;
       sendingRef.current = true;
       setSending(true);
-      setMessages((current) => [
-        ...current,
-        { id: newId(), role: 'user', text, at: new Date().toISOString() },
-      ]);
+
+      setMessages((current) => {
+        if (!editId) {
+          return [...current, { id: newId(), role: 'user', text, at: new Date().toISOString() }];
+        }
+        // Editing replaces that turn and drops replies that answered the old text.
+        const index = current.findIndex((message) => message.id === editId);
+        if (index === -1) {
+          return [...current, { id: newId(), role: 'user', text, at: new Date().toISOString() }];
+        }
+        const next = current.slice(0, index + 1);
+        next[index] = { ...next[index], text, editedAt: new Date().toISOString() };
+        return next;
+      });
 
       try {
         const data = await api.chat(text, { replyLanguage, tamilStyle, taskLanguage });
@@ -458,167 +643,87 @@ export default function App() {
   }, [tasks]);
 
   const openIssueCount = issues?.totals?.open ?? 0;
+  const activeViewLabel = tab === 'settings' ? 'Settings' : (NAV.find((item) => item.id === tab)?.label ?? 'Workspace');
   const healthy = health?.status === 'ok';
 
   return (
     <div className="min-h-svh md:pl-[220px]">
       {/* Left rail: 4 destinations + profile dock */}
+
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[220px] flex-col border-r border-line bg-canvas/85 px-3 py-4 md:flex">
-        <button
-          type="button"
-          onClick={() => navigate('workspace')}
-          className="flex items-center gap-2.5 rounded-2xl px-1 py-1 text-left"
-        >
-          <BrandEmblem className="size-10" />
-          <span className="min-w-0">
-            <span className="block font-display text-[15px] font-semibold leading-tight tracking-[-0.025em] text-ink">
-              SILAN
-            </span>
-            <span className="block text-[11px] leading-[1.35] text-muted">
-              Every thread. Every task. Connected.
-            </span>
-          </span>
-        </button>
-
-        <nav className="mt-6 space-y-1">
-          {NAV.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigate(item.id)}
-                className={`tap flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-[13px] ${
-                  active ? 'neu-inset text-ink' : 'text-muted hover:bg-active/25 hover:text-body'
-                }`}
-              >
-                <Icon className={`size-4 ${active ? 'text-accent' : ''}`} aria-hidden="true" />
-                <span className="flex-1 text-left">{item.label}</span>
-                {active ? (
-                  <span className="size-1.5 rounded-full bg-raised" aria-hidden="true" />
-                ) : null}
-                {item.badge && openIssueCount ? (
-                  <span className="font-mono text-[11px] tabular-nums text-muted">
-                    {openIssueCount}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="mt-auto space-y-2 pt-4">
-          <div className="neu-soft p-1.5">
-            <div className="flex items-center gap-2 px-1 py-0.5">
-              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-raised font-mono text-[11px] font-medium text-ink">
-                SP
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12px] font-medium leading-tight text-ink">
-                  S. Parthiban
-                </span>
-                <span className="block truncate font-mono text-[11px] text-muted">spidy</span>
-              </span>
-            </div>
-
-            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line pt-1.5">
-              <span className="pl-1 font-mono text-[11px] text-muted">
-                {theme === 'dark' ? 'Abyssal' : 'Mist White'}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                  role="switch"
-                  aria-checked={theme === 'light'}
-                  aria-label={
-                    theme === 'dark' ? 'Switch to Mist White theme' : 'Switch to Abyssal Dark theme'
-                  }
-                  title={theme === 'dark' ? 'Mist White' : 'Abyssal Dark'}
-                  className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-line bg-recessed"
-                >
-                  <Moon
-                    className={`absolute left-1 size-3 transition-colors duration-300 ${
-                      theme === 'dark' ? 'text-accent' : 'text-muted'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <Sun
-                    className={`absolute right-1 size-3 transition-colors duration-300 ${
-                      theme === 'light' ? 'text-accent' : 'text-muted'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0.5 size-5 rounded-full bg-surface shadow-[var(--shadow-raised)]"
-                    style={{
-                      left: '2px',
-                      transform: theme === 'light' ? 'translateX(21px)' : 'translateX(0)',
-                      transition: 'transform 300ms var(--ease-spring)',
-                    }}
-                  />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => navigate('settings')}
-                  aria-label="Open settings"
-                  aria-current={tab === 'settings' ? 'page' : undefined}
-                  className={`inline-flex size-8 items-center justify-center rounded-xl border transition-colors duration-300 ${
-                    tab === 'settings'
-                      ? 'border-line-strong bg-raised text-ink-soft'
-                      : 'border-line text-muted hover:text-ink'
-                  }`}
-                >
-                  <SettingsIcon className="size-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 px-1 font-mono text-[11px] text-muted">
-            <Circle
-              className={`size-1.5 ${healthy ? 'fill-good text-ink' : 'fill-bad text-ink'}`}
-              aria-hidden="true"
-            />
-            {healthy ? 'Backend live' : 'Backend offline'}
-          </div>
-        </div>
+        <SidebarBody
+          navigate={navigate}
+          tab={tab}
+          theme={theme}
+          setTheme={setTheme}
+          openIssueCount={openIssueCount}
+          healthy={healthy}
+        />
       </aside>
 
+      {/* Mobile slide-over drawer */}
+      <div className={`fixed inset-0 z-50 md:hidden ${drawerOpen ? '' : 'pointer-events-none'}`} aria-hidden={!drawerOpen}>
+        <button
+          type="button"
+          aria-label="Close menu"
+          tabIndex={drawerOpen ? 0 : -1}
+          onClick={() => setDrawerOpen(false)}
+          className={`absolute inset-0 bg-black/45 backdrop-blur-xs transition-opacity duration-200 ${
+            drawerOpen ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation"
+          className={`drawer-panel absolute inset-y-0 left-0 flex w-[264px] flex-col border-r border-line bg-canvas px-3 py-4 transition-transform duration-200 ease-out ${
+            drawerOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <SidebarBody
+            navigate={navigate}
+            tab={tab}
+            theme={theme}
+            setTheme={setTheme}
+            openIssueCount={openIssueCount}
+            healthy={healthy}
+            onNavigate={() => setDrawerOpen(false)}
+          />
+        </div>
+      </div>
+
       <div className="flex min-h-svh flex-col">
-        {/* Mobile top bar */}
-        <header className="pt-safe sticky top-0 z-20 flex items-center justify-between border-b border-line bg-canvas/90 px-3 py-2.5 md:hidden">
-          <button type="button" onClick={() => navigate('workspace')} className="flex items-center gap-2">
-            <BrandEmblem className="size-8" />
-            <span className="text-left">
-              <span className="block font-display text-[13px] font-semibold leading-tight tracking-[-0.025em] text-ink">
-                SILAN
-              </span>
-              <span className="block font-mono text-[11px] text-muted">{date}</span>
-            </span>
+        {/* Mobile top bar: menu, wordmark, active view, theme */}
+        <header className="pt-safe sticky top-0 z-40 flex items-center gap-2 border-b border-line bg-canvas/95 px-3 py-2 backdrop-blur-xs md:hidden">
+          <button
+            type="button"
+            aria-label="Open menu"
+            aria-expanded={drawerOpen}
+            onClick={() => setDrawerOpen(true)}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-line text-muted transition-colors duration-150 hover:text-ink"
+          >
+            <Menu className="size-5" aria-hidden="true" />
           </button>
-          <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted">
-            <Circle
-              className={`size-1.5 ${healthy ? 'fill-good text-ink' : 'fill-bad text-ink'}`}
-              aria-hidden="true"
-            />
-            {healthy ? 'live' : 'offline'}
+
+          <button type="button" onClick={() => navigate('workspace')} className="flex min-w-0 items-center gap-2">
+            <BrandEmblem className="size-7" />
+            <span className="font-display text-[15px] font-semibold tracking-[-0.025em] text-ink">SILAN</span>
+          </button>
+
+          <div className="ml-auto flex min-w-0 items-center gap-1">
+            <span className="truncate text-[12px] text-muted">{activeViewLabel}</span>
             <button
               type="button"
-              onClick={() => navigate('settings')}
-              aria-label="Open settings"
-              className="ml-1 inline-flex size-8 items-center justify-center rounded-xl border border-line text-muted"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              aria-label="Toggle theme"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-line text-muted transition-colors duration-150 hover:text-ink"
             >
-              <SettingsIcon className="size-3.5" aria-hidden="true" />
+              {theme === 'dark' ? <Moon className="size-4" /> : <Sun className="size-4" />}
             </button>
           </div>
         </header>
 
-        {/* Centered executive column — never stretches across a wide monitor */}
-        <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-4 sm:px-6 sm:py-8 md:pb-8">
+        <main className="mx-auto w-full max-w-4xl flex-1 px-3 pb-4 pt-3 sm:px-5 sm:py-6 md:px-6 md:py-8">
           {loadError ? (
             <div
               role="alert"
@@ -636,7 +741,7 @@ export default function App() {
               Loading your day…
             </div>
           ) : (
-            <>
+            <ViewErrorBoundary key={tab}>
               {tab === 'workspace' ? (
                 <Workspace
                   tasks={tasks}
@@ -733,39 +838,10 @@ export default function App() {
                   onTtsPersonaChange={changeTtsPersona}
                 />
               ) : null}
-            </>
+            </ViewErrorBoundary>
           )}
         </main>
 
-        {/* Mobile dock: 4 destinations + settings */}
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 md:hidden">
-          <ul className="flex items-stretch justify-between px-1 pt-1">
-            {[...NAV, { id: 'settings', label: 'Settings', icon: SettingsIcon }].map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              return (
-                <li key={item.id} className="flex-1">
-                  <button
-                    type="button"
-                    onClick={() => navigate(item.id)}
-                    aria-current={active ? 'page' : undefined}
-                    className={`tap relative flex w-full flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[11px] transition-colors duration-300 ${
-                      active ? 'text-accent-soft' : 'text-muted'
-                    }`}
-                  >
-                    <Icon className="size-[18px]" aria-hidden="true" />
-                    {item.label}
-                    {item.badge && openIssueCount ? (
-                      <span className="absolute right-2 top-0.5 font-mono text-[8px] text-ink">
-                        {openIssueCount}
-                      </span>
-                    ) : null}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
       </div>
 
       <SpiderLoader show={booting} />

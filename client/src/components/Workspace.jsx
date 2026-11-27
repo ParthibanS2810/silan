@@ -4,10 +4,12 @@ import {
   Loader2,
   Mic,
   MicOff,
+  Pencil,
   Send,
   Square,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import BrandEmblem from './BrandEmblem.jsx';
 import { Spinner } from './ui.jsx';
@@ -24,7 +26,7 @@ import {
 
 
 const SELECT_CLASS =
-  'rounded-lg border border-line bg-surface px-2 py-1 text-[11px] text-body transition-colors duration-150 focus:border-line-strong focus:outline-none';
+  'shrink-0 rounded-lg border border-line bg-surface px-2 py-1.5 text-[11px] text-body transition-colors duration-150 focus:border-line-strong focus:outline-none';
 
 function Metric({ label, value, hint }) {
   return (
@@ -36,10 +38,22 @@ function Metric({ label, value, hint }) {
   );
 }
 
-function MessageBubble({ message }) {
+function MessageBubble({ message, onEdit, canEdit }) {
   const isUser = message.role === 'user';
   return (
-    <div className={`flex animate-reveal ${isUser ? 'justify-end' : 'justify-start'}`}>
+    <div className={`group flex animate-reveal items-center gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}>
+      {isUser && canEdit ? (
+        <button
+          type="button"
+          onClick={() => onEdit(message)}
+          aria-label="Edit this message"
+          title="Edit and resend"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-line text-muted opacity-0 transition-colors duration-150 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
+        >
+          <Pencil className="size-3.5" aria-hidden="true" />
+        </button>
+      ) : null}
+
       <div
         className={`max-w-[88%] rounded-2xl border px-4 py-3 text-[13px] leading-6 ${
           isUser
@@ -50,6 +64,7 @@ function MessageBubble({ message }) {
         }`}
       >
         <p className="whitespace-pre-wrap break-words">{message.text}</p>
+        {message.editedAt ? <p className="mt-1 font-mono text-[11px] text-muted">edited</p> : null}
       </div>
     </div>
   );
@@ -76,6 +91,7 @@ export default function Workspace({
   onTaskLanguageChange,
 }) {
   const [input, setInput] = useState('');
+  const [editingId, setEditingId] = useState(null);
   const prefixRef = useRef('');
   const feedRef = useRef(null);
   const textareaRef = useRef(null);
@@ -127,7 +143,24 @@ export default function Workspace({
     const text = input.trim();
     if (!text || sending) return;
     setInput('');
-    onSend(text);
+    onSend(text, editingId ? { editId: editingId } : undefined);
+    setEditingId(null);
+  };
+
+  const startEdit = (message) => {
+    if (sending) return;
+    setEditingId(message.id);
+    setInput(message.text);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      const end = textareaRef.current?.value.length ?? 0;
+      textareaRef.current?.setSelectionRange(end, end);
+    });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setInput('');
   };
 
   const startMic = () => {
@@ -142,9 +175,9 @@ export default function Workspace({
   };
 
   return (
-    <div className="flex h-[calc(100svh-10rem)] min-h-0 flex-col gap-3 md:h-[calc(100svh-5rem)]">
+    <div className="flex flex-col gap-3 md:h-[calc(100svh-5rem)] md:min-h-0">
       {/* Attention line: quiet text, one action */}
-      <section className="neu flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-5 py-3 text-[11px]">
+      <section className="neu flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-3.5 text-[11px] sm:px-5 sm:py-4">
         <span className="font-medium text-ink">
           {blockerCount ? 'Needs attention' : 'Day is clear'}
         </span>
@@ -176,7 +209,7 @@ export default function Workspace({
       </section>
 
       {/* Page header: context, not a greeting */}
-      <header className="neu shrink-0 rounded-3xl px-5 py-4">
+      <header className="neu shrink-0 rounded-3xl p-3.5 sm:px-5 sm:py-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[11px] text-muted">Workspace</p>
@@ -205,7 +238,7 @@ export default function Workspace({
           </div>
         </div>
 
-        <dl className="mt-4 flex flex-wrap items-start gap-x-10 gap-y-3 border-t border-line pt-4">
+        <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4 sm:gap-4">
           <Metric label="Done" value={stats.completed} hint={`of ${stats.total}`} />
           <Metric label="Pending" value={stats.pending} hint={minutesLabel(stats.pendingMinutes)} />
           <Metric
@@ -213,23 +246,23 @@ export default function Workspace({
             value={stats.highPriority}
             hint={stats.overdue ? `${stats.overdue} overdue` : 'none overdue'}
           />
-
-          {todayBlocks.length ? (
-            <div className="ml-auto hidden max-w-[18rem] text-right md:block">
-              <p className="text-[11px] text-muted">Planned today</p>
-              <p className="mt-1 truncate font-mono text-[11px] text-body">
-                {todayBlocks
-                  .slice(0, 3)
-                  .map((block) => `${formatTimeSlot(block.time_slot).split(' – ')[0]} ${block.title}`)
-                  .join(' · ')}
-              </p>
-            </div>
-          ) : null}
         </dl>
+
+        {todayBlocks.length ? (
+          <div className="mt-2 hidden max-w-[24rem] text-right md:block">
+            <p className="text-[11px] text-muted">Planned today</p>
+            <p className="mt-1 truncate font-mono text-[11px] text-body">
+              {todayBlocks
+                .slice(0, 3)
+                .map((block) => `${formatTimeSlot(block.time_slot).split(' – ')[0]} ${block.title}`)
+                .join(' · ')}
+            </p>
+          </div>
+        ) : null}
       </header>
 
       {nextMeeting && nextMeeting.startsInMinutes <= 240 ? (
-        <section className="neu flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-5 py-3 text-[11px]">
+        <section className="neu flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-3.5 text-[11px] sm:px-5 sm:py-4">
           <span className="font-medium text-ink">{nextMeeting.title}</span>
           <span className="text-muted">
             {nextMeeting.startsInMinutes <= 0
@@ -256,11 +289,11 @@ export default function Workspace({
       ) : null}
 
       {/* Conversation */}
-      <div className={`flex min-h-0 flex-1 flex-col gap-3 ${compact ? 'justify-center' : ''}`}>
+      <div className={`flex flex-col gap-3 md:min-h-0 md:flex-1 ${compact ? 'md:justify-center' : ''}`}>
         <div
           ref={feedRef}
           className={`rubber-band neu flex flex-col gap-3 overflow-y-auto rounded-3xl px-5 py-4 ${
-            compact ? 'min-h-[220px] max-h-[420px] shrink-0' : 'min-h-0 flex-1'
+            compact ? 'min-h-[220px] max-h-[420px]' : 'min-h-[40svh] md:min-h-0 md:flex-1'
           }`}
         >
           {messages.length === 0 ? (
@@ -299,7 +332,14 @@ export default function Workspace({
               </div>
             </div>
           ) : (
-            messages.map((message) => <MessageBubble key={message.id} message={message} />)
+            messages.map((message) => (
+              <MessageBubble
+                key={message.id}
+                message={message}
+                onEdit={startEdit}
+                canEdit={!sending}
+              />
+            ))
           )}
 
           {sending ? (
@@ -311,8 +351,23 @@ export default function Workspace({
         </div>
 
         {/* Composer */}
-        <div className="neu rounded-3xl p-2">
-          <div className="flex flex-wrap items-center gap-2 px-2 pb-1.5">
+        <div className="neu rounded-3xl p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          {editingId ? (
+            <div className="mb-1 flex items-center gap-2 px-2 py-1 text-[11px] text-muted">
+              <Pencil className="size-3" aria-hidden="true" />
+              Editing message — sending replaces it and clears later replies
+              <button
+                type="button"
+                onClick={cancelEdit}
+                className="ml-auto inline-flex items-center gap-1 text-muted transition-colors duration-150 hover:text-ink"
+              >
+                <X className="size-3" aria-hidden="true" />
+                Cancel
+              </button>
+            </div>
+          ) : null}
+
+          <div className="no-scrollbar -mx-0.5 mb-1 flex items-center gap-1.5 overflow-x-auto px-2.5 pb-1.5">
             <select
               value={replyLanguage}
               onChange={(event) => onReplyLanguageChange?.(event.target.value)}
@@ -365,11 +420,15 @@ export default function Workspace({
                   event.preventDefault();
                   submit();
                 }
+                if (event.key === 'Escape' && editingId) {
+                  event.preventDefault();
+                  cancelEdit();
+                }
               }}
               rows={1}
               disabled={sending}
               placeholder="Ask, plan, or speak"
-              className="max-h-[10.5rem] min-h-[2.75rem] flex-1 resize-none bg-transparent px-2 py-2 text-[13px] leading-6 text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
+              className="max-h-[10.5rem] min-h-[2.75rem] flex-1 resize-none bg-transparent px-2 py-2 text-base leading-6 text-ink placeholder:text-muted focus:outline-none disabled:opacity-60 md:text-[13px]"
             />
 
             <div className="flex shrink-0 items-center gap-1.5 pb-0.5">

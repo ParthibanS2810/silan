@@ -29,10 +29,12 @@ function localDayKey(value) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function ActivityCharts({ logs }) {
+function ActivityCharts({ logs = [] }) {
+  const rows = Array.isArray(logs) ? logs.filter(Boolean) : [];
   const toolCounts = new Map();
-  for (const log of logs) {
-    toolCounts.set(log.tool_name, (toolCounts.get(log.tool_name) ?? 0) + 1);
+  for (const log of rows) {
+    const name = log?.tool_name ?? 'unknown';
+    toolCounts.set(name, (toolCounts.get(name) ?? 0) + 1);
   }
   const top = [...toolCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
   const maxTool = Math.max(1, ...top.map(([, count]) => count));
@@ -44,18 +46,18 @@ function ActivityCharts({ logs }) {
     return {
       key,
       label: date.toLocaleDateString([], { weekday: 'short' }).slice(0, 1),
-      count: logs.filter((log) => localDayKey(log.created_at) === key).length,
+      count: rows.filter((log) => localDayKey(log?.created_at) === key).length,
     };
   });
   const maxDay = Math.max(1, ...days.map((day) => day.count));
-  const ok = logs.filter((log) => log.toolResult?.status !== 'error').length;
-  const successRate = logs.length ? Math.round((ok / logs.length) * 100) : 100;
+  const ok = rows.filter((log) => log?.toolResult?.status !== 'error').length;
+  const successRate = rows.length ? Math.round((ok / rows.length) * 100) : 100;
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       <Card className="p-4">
         <h2 className="text-[13px] font-medium text-ink">Tool executions</h2>
-        <p className="mt-0.5 text-[11px] text-muted">{logs.length} runs logged</p>
+        <p className="mt-0.5 text-[11px] text-muted">{rows.length} runs logged</p>
         <ul className="mt-3 space-y-2">
           {top.length === 0 ? (
             <li className="text-[11px] text-muted">No tool runs yet</li>
@@ -81,7 +83,7 @@ function ActivityCharts({ logs }) {
       <Card className="p-4">
         <h2 className="text-[13px] font-medium text-ink">Last 7 days</h2>
         <p className="mt-0.5 text-[11px] text-muted">
-          {successRate}% ok · {ok} of {logs.length || 0} runs
+          {successRate}% ok · {ok} of {rows.length} runs
         </p>
         <div className="mt-3 flex h-24 items-end gap-1.5">
           {days.map((day) => (
@@ -102,7 +104,13 @@ function ActivityCharts({ logs }) {
   );
 }
 
-function ConnectedAccounts({ integrations, meetings, onSaveEmail, onSaveGithub, onAddMeeting }) {
+function ConnectedAccounts({
+  integrations = {},
+  meetings = [],
+  onSaveEmail,
+  onSaveGithub,
+  onAddMeeting,
+}) {
   const [repoDraft, setRepoDraft] = useState(integrations?.github?.repo ?? '');
   const [tokenDraft, setTokenDraft] = useState('');
   const [emailDraft, setEmailDraft] = useState(integrations?.email ?? '');
@@ -178,8 +186,9 @@ function ConnectedAccounts({ integrations, meetings, onSaveEmail, onSaveGithub, 
       'Test reminder sent',
     );
 
-  const account = integrations?.github?.account;
-  const upcoming = (meetings ?? []).slice(0, 3);
+  const github = integrations?.github ?? {};
+  const account = github.account;
+  const upcoming = Array.isArray(meetings) ? meetings.filter(Boolean).slice(0, 3) : [];
 
   return (
     <Card className="p-4">
@@ -348,13 +357,18 @@ function ConnectedAccounts({ integrations, meetings, onSaveEmail, onSaveGithub, 
 
 export default function Settings({
   health,
-  voice,
+  voice = {},
   logs = [],
   logsLoading = false,
   onRefreshLogs,
   onRefreshHealth,
   onGithubImport,
   onTestCall,
+  integrations = {},
+  meetings = [],
+  onSaveEmail,
+  onSaveGithub,
+  onAddMeeting,
   ttsPersona = 'female',
   onTtsPersonaChange,
 }) {
@@ -430,8 +444,8 @@ export default function Settings({
           <Badge tone={voice.sttSupported ? 'good' : 'warn'}>
             {voice.sttSupported ? 'Speech-to-text available' : 'No mic support in this browser'}
           </Badge>
-          <Badge tone={voice.ttsSupported ? 'good' : 'bad'}>
-            {voice.ttsSupported ? 'Text-to-speech available' : 'No speech output'}
+          <Badge tone={voice?.ttsSupported ? 'good' : 'bad'}>
+            {voice?.ttsSupported ? 'Text-to-speech available' : 'No speech output'}
           </Badge>
         </div>
 
@@ -439,21 +453,21 @@ export default function Settings({
           <Toggle
             label="Speak agent replies"
             hint="Reads each answer aloud with the selected neural voice."
-            checked={voice.autoSpeak}
-            onChange={voice.setAutoSpeak}
-            disabled={!voice.ttsSupported}
+            checked={Boolean(voice?.autoSpeak)}
+            onChange={voice?.setAutoSpeak}
+            disabled={!voice?.ttsSupported}
           />
 
           <label className="block">
             <span className="mb-1 block text-xs text-muted">Offline fallback voice</span>
             <select
-              value={voice.voiceName}
-              onChange={(event) => voice.setVoiceName(event.target.value)}
-              disabled={!voice.ttsSupported || voice.voices.length === 0}
+              value={voice?.voiceName ?? ''}
+              onChange={(event) => voice?.setVoiceName(event.target.value)}
+              disabled={!voice.ttsSupported || (voice?.voices ?? []).length === 0}
               className="w-full rounded-2xl border border-line bg-active/25 px-3 py-2 text-[12px] text-body transition-colors duration-300 focus:border-line-strong focus:outline-none disabled:opacity-50"
             >
               <option value="">Automatic</option>
-              {voice.voices.map((candidate) => (
+              {(voice?.voices ?? []).map((candidate) => (
                 <option key={candidate.name} value={candidate.name}>
                   {candidate.name} ({candidate.lang})
                 </option>
@@ -481,7 +495,7 @@ export default function Settings({
               (Pallavi / Valluvar for Tamil, Neerja / Prabhat for English). The browser voice is used
               only when the server is unreachable.
             </p>
-            {voice.ttsError ? (
+            {voice?.ttsError ? (
               <p className="mt-1 text-[11px] text-ink">{voice.ttsError}</p>
             ) : null}
           </label>
@@ -489,8 +503,8 @@ export default function Settings({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={!voice.ttsSupported}
-              onClick={() => voice.speak('SILAN voice check. Your schedule is up to date.')}
+              disabled={!voice?.ttsSupported}
+              onClick={() => voice.speak?.('SILAN voice check. Your schedule is up to date.')}
               className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line bg-active/25 px-3 py-1.5 text-[12px] text-body transition-colors duration-150 hover:border-line-strong hover:bg-active/40 disabled:opacity-40"
             >
               <PlayCircle className="size-4" aria-hidden="true" />
@@ -498,8 +512,8 @@ export default function Settings({
             </button>
             <button
               type="button"
-              onClick={voice.stopSpeaking}
-              disabled={!voice.speaking}
+              onClick={voice?.stopSpeaking}
+              disabled={!voice?.speaking}
               className="tap inline-flex items-center gap-1.5 rounded-2xl border border-line px-3 py-1.5 text-[12px] text-muted transition-colors duration-150 hover:text-ink disabled:opacity-40"
             >
               Stop speaking
@@ -666,7 +680,7 @@ export default function Settings({
         </ul>
         <div className="mt-3 flex items-center gap-2 text-[11px] text-line-strong">
           <Volume2 className="size-3.5" aria-hidden="true" />
-          {voice.speaking ? 'Speaking now' : 'Idle'}
+          {voice?.speaking ? 'Speaking now' : 'Idle'}
         </div>
       </Card>
         </>

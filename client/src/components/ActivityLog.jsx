@@ -43,8 +43,8 @@ export default function ActivityLog({ logs, loading, onRefresh }) {
         ) : (
           <>
             {/* Desktop table */}
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-left text-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[34rem] text-left text-[13px]">
                 <thead className="border-b border-line text-[11px] text-muted">
                   <tr>
                     <th className="px-4 py-2 font-medium">When</th>
@@ -80,25 +80,6 @@ export default function ActivityLog({ logs, loading, onRefresh }) {
               </table>
             </div>
 
-            {/* Mobile cards */}
-            <ul className="divide-y divide-line md:hidden">
-              {logs.map((row, index) => (
-                <li
-                  key={row.id}
-                  className="stagger-in space-y-2 px-3 py-3"
-                  style={{ '--i': Math.min(index, 10) }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <ToolChip name={row.tool_name} status={statusOf(row)} />
-                    <span className="font-mono text-[11px] text-line-strong">{relativeTime(row.created_at)}</span>
-                  </div>
-                  <p className="line-clamp-2 text-xs text-body">{row.user_prompt}</p>
-                  <p className="line-clamp-2 font-mono text-[11px] text-muted">
-                    {summarizeToolResult(row.toolResult?.data ?? row.toolResult)}
-                  </p>
-                </li>
-              ))}
-            </ul>
           </>
         )}
       </Card>
