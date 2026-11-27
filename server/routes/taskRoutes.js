@@ -27,7 +27,9 @@ function fail(res, error) {
 // GET /api/tasks?status=pending&priority=high
 router.get('/', (req, res) => {
   try {
-    res.json(getTasks({ status: req.query.status, priority: req.query.priority }));
+    res.json(
+      getTasks({ status: req.query.status, priority: req.query.priority }, req.profileId),
+    );
   } catch (error) {
     fail(res, error);
   }
@@ -36,7 +38,7 @@ router.get('/', (req, res) => {
 // POST /api/tasks  { title, description?, priority?, dueDate?, estimatedMinutes?, source? }
 router.post('/', (req, res) => {
   try {
-    const { task } = createTask(req.body ?? {});
+    const { task } = createTask(req.body ?? {}, req.profileId);
     res.status(201).json({ task });
   } catch (error) {
     fail(res, error);
@@ -48,7 +50,7 @@ router.patch('/:id', (req, res) => {
   try {
     const { id, ...changes } = req.body ?? {};
     const bodyId = id === undefined ? req.params.id : id;
-    const { task } = updateTask({ ...changes, id: bodyId });
+    const { task } = updateTask({ ...changes, id: bodyId }, req.profileId);
     res.json({ task });
   } catch (error) {
     fail(res, error);
@@ -58,7 +60,7 @@ router.patch('/:id', (req, res) => {
 // POST /api/tasks/:id/complete
 router.post('/:id/complete', (req, res) => {
   try {
-    res.json(completeTask({ id: req.params.id }));
+    res.json(completeTask({ id: req.params.id }, req.profileId));
   } catch (error) {
     fail(res, error);
   }
@@ -67,7 +69,7 @@ router.post('/:id/complete', (req, res) => {
 // DELETE /api/tasks/:id
 router.delete('/:id', (req, res) => {
   try {
-    res.json(deleteTask({ id: req.params.id }));
+    res.json(deleteTask({ id: req.params.id }, req.profileId));
   } catch (error) {
     fail(res, error);
   }

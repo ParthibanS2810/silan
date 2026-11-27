@@ -12,9 +12,13 @@ function boundedInt(value, name, fallback, min, max) {
   return n;
 }
 
-export function getUpcomingMeetings(args = {}) {
+export function getUpcomingMeetings(args = {}, context = {}) {
   const days = boundedInt(args.days, 'days', 7, 1, 60);
-  const meetings = listUpcomingMeetings({ days, limit: 10 });
+  const meetings = listUpcomingMeetings({
+    days,
+    limit: 10,
+    profileId: context.profileId ?? 'owner',
+  });
   return {
     count: meetings.length,
     windowDays: days,
@@ -22,7 +26,7 @@ export function getUpcomingMeetings(args = {}) {
   };
 }
 
-export function scheduleMeetingReminder(args = {}) {
+export function scheduleMeetingReminder(args = {}, context = {}) {
   const leadMinutes = boundedInt(args.leadMinutes, 'leadMinutes', 10, 0, 180);
   const meetingId = args.meetingId === undefined || args.meetingId === null || args.meetingId === ''
     ? undefined
@@ -37,6 +41,7 @@ export function scheduleMeetingReminder(args = {}) {
       meetingId,
       title: args.title,
       leadMinutes,
+      profileId: context.profileId ?? 'owner',
     });
   } catch (error) {
     if (error?.status === 404) throw new ToolNotFoundError(error.message);

@@ -20,8 +20,41 @@ const corsOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean)
   : true;
 
-app.use(cors({ origin: corsOrigins }));
+app.use(
+  cors({
+    origin: corsOrigins,
+    allowedHeaders: [
+      'Content-Type',
+      'X-Silan-Profile',
+      'X-Gemini-Key',
+      'X-Github-Pat',
+    ],
+    exposedHeaders: ['X-Silan-Profile'],
+  }),
+);
 app.use(express.json({ limit: '1mb' }));
+
+const PROFILE_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+// Every request runs inside exactly one browser workspace.
+app.use((req, res, next) => {
+  const raw = req.headers['x-silan-profile'];
+  if (raw === undefined || raw === '') {
+    req.profileId = 'owner';
+  } else if (typeof raw === 'string' && PROFILE_RE.test(raw)) {
+    req.profileId = raw;
+  } else {
+    return res.status(400).json({ error: 'invalid X-Silan-Profile header', code: 'VALIDATION_ERROR' });
+  }
+
+  const gemini = req.headers['x-gemini-key'];
+  const github = req.headers['x-github-pat'];
+  req.geminiKey = typeof gemini === 'string' && gemini.trim() ? gemini.trim() : process.env.GEMINI_API_KEY;
+  req.githubPat = typeof github === 'string' && github.trim() ? github.trim() : process.env.GITHUB_PAT;
+  req.usesSharedGemini = !(typeof gemini === 'string' && gemini.trim());
+  req.usesSharedGithub = !(typeof github === 'string' && github.trim());
+  return next();
+});
 
 app.get('/api/health', (req, res) => {
   let database = 'ok';

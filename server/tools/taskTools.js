@@ -124,27 +124,27 @@ const SELECT_TASK = `
   FROM tasks
 `;
 
-function getTaskOrThrow(id) {
-  const task = db.prepare(`${SELECT_TASK} WHERE id = ?`).get(id);
+function getTaskOrThrow(id, profileId = 'owner') {
+  const task = db.prepare(`${SELECT_TASK} WHERE id = ? AND profile_id = ?`).get(id, profileId);
   if (!task) throw new ToolNotFoundError(`Task ${id} not found`);
   return task;
 }
 
-function pendingTasksForPlanning() {
+function pendingTasksForPlanning(profileId = 'owner') {
   return db
     .prepare(
       `${SELECT_TASK}
-       WHERE status = 'pending'
+       WHERE status = 'pending' AND profile_id = ?
        ORDER BY CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
                 CASE WHEN due_date IS NULL THEN 1 ELSE 0 END,
                 due_date ASC, id ASC`,
     )
-    .all();
+    .all(profileId);
 }
 
 /* ----------------------------- 1. create ------------------------------- */
 
-export function createTask(args = {}) {
+export function createTask(args = {}, profileId = 'owner') {
   const title = requireTitle(args.title);
   const description = optionalString(args.description, 'description', 2000) ?? '';
   const priority = normalizeEnum(args.priority, 'priority', PRIORITIES, 'medium');
@@ -154,22 +154,22 @@ export function createTask(args = {}) {
 
   const info = db
     .prepare(
-      `INSERT INTO tasks (title, description, priority, status, due_date, estimated_minutes, source, last_activity_at)
-       VALUES (?, ?, ?, 'pending', ?, ?, ?, CURRENT_TIMESTAMP)`,
+      `INSERT INTO tasks (title, description, priority, status, due_date, estimated_minutes, source, last_activity_at, profile_id)
+       VALUES (?, ?, ?, 'pending', ?, ?, ?, CURRENT_TIMESTAMP, ?)`,
     )
-    .run(title, description, priority, dueDate, estimatedMinutes, source);
+    .run(title, description, priority, dueDate, estimatedMinutes, source, profileId);
 
-  return { task: getTaskOrThrow(Number(info.lastInsertRowid)) };
+  return { task: getTaskOrThrow(Number(info.lastInsertRowid), profileId) };
 }
 
 /* ------------------------------- 2. read ------------------------------- */
 
-export function getTasks(args = {}) {
+export function getTasks(args = {}, profileId = 'owner') {
   const status = normalizeEnum(args.status, 'status', [...STATUSES, 'all'], 'all');
   const priority = normalizeEnum(args.priority, 'priority', PRIORITIES, undefined);
 
-  const clauses = [];
-  const params = [];
+  const clauses = ['profile_id = ?'];
+  const params = [profileId];
   if (status !== 'all') {
     clauses.push('status = ?');
     params.push(status);
@@ -178,7 +178,7 @@ export function getTasks(args = {}) {
     clauses.push('priority = ?');
     params.push(priority);
   }
-  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  const where = `WHERE ${clauses.join(' AND ')}`;
 
   const tasks = db
     .prepare(
@@ -195,9 +195,9 @@ export function getTasks(args = {}) {
 
 /* ------------------------------ 3. update ------------------------------ */
 
-export function updateTask(args = {}) {
+export function updateTask(args = {}, profileId = 'owner') {
   const id = requireId(args.id);
-  getTaskOrThrow(id);
+  getTaskOrThrow(id, profileId);
 
   const sets = [];
   const params = [];
@@ -239,9 +239,13 @@ export function updateTask(args = {}) {
   }
 
   sets.push('updated_at = CURRENT_TIMESTAMP', 'last_activity_at = CURRENT_TIMESTAMP');
-  db.prepare(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`).run(...params, id);
+  db.prepare(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ? AND profile_id = ?`).run(
+    ...params,
+    id,
+    profileId,
+  );
 
-  return { task: getTaskOrThrow(id) };
+  return { task: getTaskOrThrow(id, profileId) };
 }
 
 function requireTitleOptional(value) {
@@ -251,18 +255,18 @@ function requireTitleOptional(value) {
 
 /* ------------------------------ 4. delete ------------------------------ */
 
-export function deleteTask(args = {}) {
+export function deleteTask(args = {}, profileId = 'owner') {
   const id = requireId(args.id);
-  const task = getTaskOrThrow(id);
-  db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+  const task = getTaskOrThrow(id, profileId);
+  db.prepare('DELETE FROM tasks WHERE id = ? AND profile_id = ?').run(id, profileId);
   return { deleted: true, task };
 }
 
 /* ----------------------------- 5. complete ----------------------------- */
 
-export function completeTask(args = {}) {
+export function completeTask(args = {}, profileId = 'owner') {
   const id = requireId(args.id);
-  const existing = getTaskOrThrow(id);
+  const existing = getTaskOrThrow(id, profileId);
 
   if (existing.status === 'completed') {
     return { alreadyCompleted: true, task: existing };
@@ -271,10 +275,10 @@ export function completeTask(args = {}) {
   db.prepare(
     `UPDATE tasks
      SET status = 'completed', updated_at = CURRENT_TIMESTAMP, last_activity_at = CURRENT_TIMESTAMP
-     WHERE id = ?`,
-  ).run(id);
+     WHERE id = ? AND profile_id = ?`,
+  ).run(id, profileId);
 
-  return { alreadyCompleted: false, task: getTaskOrThrow(id) };
+  return { alreadyCompleted: false, task: getTaskOrThrow(id, profileId) };
 }
 
 /* ---------------------------- 6. prioritize ---------------------------- */
@@ -311,8 +315,8 @@ function urgencyScore(task) {
   return score;
 }
 
-export function prioritizeTasks() {
-  const pending = pendingTasksForPlanning();
+export function prioritizeTasks(profileId = 'owner') {
+  const pending = pendingTasksForPlanning(profileId);
   if (!pending.length) return { updated: 0, tasks: [] };
 
   const ranked = pending
@@ -324,13 +328,13 @@ export function prioritizeTasks() {
   const update = db.prepare(
     `UPDATE tasks
      SET priority = ?, updated_at = CURRENT_TIMESTAMP, last_activity_at = CURRENT_TIMESTAMP
-     WHERE id = ?`,
+     WHERE id = ? AND profile_id = ?`,
   );
 
   const apply = db.transaction((rows) => {
     return rows.map((entry, index) => {
       const priority = index < third ? 'high' : index < third * 2 ? 'medium' : 'low';
-      update.run(priority, entry.task.id);
+      update.run(priority, entry.task.id, profileId);
       return { id: entry.task.id, title: entry.task.title, priority, score: Number(entry.score.toFixed(2)) };
     });
   });
@@ -346,7 +350,7 @@ const PLAN_WINDOWS = {
   balanced: { endHour: 18, minBlock: 30, buffer: 10, maxBlock: 120 },
 };
 
-export function generateDailyPlan(args = {}) {
+export function generateDailyPlan(args = {}, profileId = 'owner') {
   const focusMode = normalizeEnum(args.focusMode, 'focusMode', FOCUS_MODES, 'balanced');
   const startMinutes = clockToMinutes(args.startHour, 'startHour', '09:00');
   const planDate = args.planDate === undefined || args.planDate === null || args.planDate === ''
@@ -359,7 +363,7 @@ export function generateDailyPlan(args = {}) {
     throw new ToolValidationError(`startHour must be before ${pad(window.endHour)}:00 for ${focusMode} mode`);
   }
 
-  const pending = pendingTasksForPlanning();
+  const pending = pendingTasksForPlanning(profileId);
   const blocks = [];
   const unscheduled = [];
   let cursor = startMinutes;
@@ -405,14 +409,14 @@ export function generateDailyPlan(args = {}) {
   }
 
   const insert = db.prepare(
-    `INSERT INTO daily_schedule (task_id, time_slot, title, block_type, plan_date)
-     VALUES (?, ?, ?, ?, ?)`,
+    `INSERT INTO daily_schedule (task_id, time_slot, title, block_type, plan_date, profile_id)
+     VALUES (?, ?, ?, ?, ?, ?)`,
   );
 
   const replace = db.transaction((rows) => {
-    db.prepare('DELETE FROM daily_schedule WHERE plan_date = ?').run(planDate);
+    db.prepare('DELETE FROM daily_schedule WHERE plan_date = ? AND profile_id = ?').run(planDate, profileId);
     for (const row of rows) {
-      insert.run(row.task_id, row.time_slot, row.title, row.block_type, row.plan_date);
+      insert.run(row.task_id, row.time_slot, row.title, row.block_type, row.plan_date, profileId);
     }
   });
   replace(blocks);
@@ -420,9 +424,9 @@ export function generateDailyPlan(args = {}) {
   const stored = db
     .prepare(
       `SELECT id, task_id, time_slot, title, block_type, plan_date
-       FROM daily_schedule WHERE plan_date = ? ORDER BY time_slot ASC`,
+       FROM daily_schedule WHERE plan_date = ? AND profile_id = ? ORDER BY time_slot ASC`,
     )
-    .all(planDate);
+    .all(planDate, profileId);
 
   const scheduledMinutes = blocks
     .filter((block) => block.block_type === 'task')
@@ -447,7 +451,7 @@ function slotMinutes(timeSlot) {
 
 /* --------------------------- 8. summary ------------------------------- */
 
-export function getProductivitySummary() {
+export function getProductivitySummary(profileId = 'owner') {
   const today = todayLocal();
 
   const counts = db
@@ -460,16 +464,16 @@ export function getProductivitySummary() {
          COALESCE(SUM(status = 'pending' AND due_date IS NOT NULL AND due_date < ?), 0) AS overdue,
          COALESCE(SUM(status = 'pending' AND due_date = ?), 0) AS due_today,
          COALESCE(SUM(CASE WHEN status = 'pending' THEN estimated_minutes ELSE 0 END), 0) AS pending_minutes
-       FROM tasks`,
+       FROM tasks WHERE profile_id = ?`,
     )
-    .get(today, today);
+    .get(today, today, profileId);
 
   const weekly = db
     .prepare(
       `SELECT COUNT(*) AS completed_last_7_days
-       FROM tasks WHERE status = 'completed' AND updated_at >= datetime('now', '-7 days')`,
+       FROM tasks WHERE status = 'completed' AND updated_at >= datetime('now', '-7 days') AND profile_id = ?`,
     )
-    .get();
+    .get(profileId);
 
   const completionRate = counts.total ? Number(((counts.completed / counts.total) * 100).toFixed(1)) : 0;
 
@@ -626,14 +630,14 @@ export const silanTools = [{ functionDeclarations: taskToolDeclarations }];
  * Run one tool call by name with validated args.
  * Never throws: the LLM gets an error payload it can recover from.
  */
-export async function executeTool(name, args = {}) {
+export async function executeTool(name, args = {}, context = {}) {
   const handler = toolHandlers[name];
   if (!handler) {
     return { name, status: 'error', data: { error: `Unknown tool "${name}"`, code: 'UNKNOWN_TOOL' } };
   }
   try {
     // Local tools are synchronous; GitHub tools return promises.
-    const data = await handler(args ?? {});
+    const data = await handler(args ?? {}, context);
     return { name, status: 'success', data };
   } catch (error) {
     const known = error instanceof ToolValidationError || error instanceof ToolNotFoundError;

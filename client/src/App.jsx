@@ -19,6 +19,13 @@ import SpiderLoader from './components/SpiderLoader.jsx';
 import TaskBoard from './components/TaskBoard.jsx';
 import Workspace from './components/Workspace.jsx';
 import { useVoice } from './hooks/useVoice.js';
+import {
+  getProfileId,
+  getUserName,
+  resetWorkspace,
+  setUserName,
+  switchToOwner,
+} from './lib/profile.js';
 import { api } from './lib/api.js';
 import {
   loadReplyLanguage,
@@ -69,7 +76,17 @@ function tabFromHash() {
 
 /** Keeps one broken view from taking the whole shell down to a blank page. */
 /** Sidebar contents, shared by the desktop rail and the mobile drawer. */
-function SidebarBody({ navigate, tab, theme, setTheme, openIssueCount, healthy, onNavigate }) {
+function SidebarBody({
+  navigate,
+  tab,
+  theme,
+  setTheme,
+  openIssueCount,
+  healthy,
+  userName = 'Guest Workspace',
+  profileId = 'owner',
+  onNavigate,
+}) {
   return (
     <>
         <button
@@ -124,9 +141,11 @@ function SidebarBody({ navigate, tab, theme, setTheme, openIssueCount, healthy, 
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[12px] font-medium leading-tight text-ink">
-                  S. Parthiban
+                  {userName}
                 </span>
-                <span className="block truncate font-mono text-[11px] text-muted">spidy</span>
+                <span className="block truncate font-mono text-[11px] text-muted">
+                  {profileId === 'owner' ? 'owner' : profileId}
+                </span>
               </span>
             </div>
 
@@ -269,6 +288,8 @@ export default function App() {
   const [meetings, setMeetings] = useState([]);
   const [booting, setBooting] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [profileId] = useState(getProfileId);
+  const [userName, setUserNameState] = useState(getUserName);
 
   // Theme lives on <html data-theme> so every CSS token flips at once.
   useEffect(() => {
@@ -658,6 +679,8 @@ export default function App() {
           setTheme={setTheme}
           openIssueCount={openIssueCount}
           healthy={healthy}
+          userName={userName}
+          profileId={profileId}
         />
       </aside>
 
@@ -687,6 +710,8 @@ export default function App() {
             setTheme={setTheme}
             openIssueCount={openIssueCount}
             healthy={healthy}
+            userName={userName}
+            profileId={profileId}
             onNavigate={() => setDrawerOpen(false)}
           />
         </div>
@@ -831,6 +856,20 @@ export default function App() {
                   onTestCall={() => setTestCallSignal((value) => value + 1)}
                   integrations={integrations}
                   meetings={meetings}
+                  userName={userName}
+                  profileId={profileId}
+                  onUserNameChange={(name) => {
+                    setUserName(name);
+                    setUserNameState(name);
+                  }}
+                  onSwitchToOwner={() => {
+                    switchToOwner();
+                    window.location.reload();
+                  }}
+                  onResetWorkspace={() => {
+                    resetWorkspace();
+                    window.location.reload();
+                  }}
                   onSaveEmail={saveEmail}
                   onSaveGithub={saveGithubAccount}
                   onAddMeeting={addMeeting}

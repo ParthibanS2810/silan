@@ -23,16 +23,19 @@ function resolveDate(value) {
   return normalizeDueDate(value, 'date');
 }
 
-function blocksFor(date) {
+function blocksFor(date, profileId = 'owner') {
   return db
-    .prepare(`SELECT ${BLOCK_COLUMNS} FROM daily_schedule WHERE plan_date = ? ORDER BY time_slot ASC`)
-    .all(date);
+    .prepare(
+      `SELECT ${BLOCK_COLUMNS} FROM daily_schedule
+       WHERE plan_date = ? AND profile_id = ? ORDER BY time_slot ASC`,
+    )
+    .all(date, profileId);
 }
 
 /** Current schedule state for a date — shared by GET /api/schedule and the agent routes. */
-export function fetchSchedule(date) {
+export function fetchSchedule(date, profileId = 'owner') {
   const planDate = resolveDate(date);
-  const blocks = blocksFor(planDate);
+  const blocks = blocksFor(planDate, profileId);
   const scheduledMinutes = blocks
     .filter((block) => block.block_type === 'task')
     .reduce((total, block) => total + slotMinutes(block.time_slot), 0);
@@ -47,9 +50,9 @@ export function fetchSchedule(date) {
           .prepare(
             `SELECT DISTINCT t.* FROM tasks t
              JOIN daily_schedule d ON d.task_id = t.id
-             WHERE d.plan_date = ?`,
+             WHERE d.plan_date = ? AND d.profile_id = ?`,
           )
-          .all(planDate)
+          .all(planDate, profileId)
       : [],
   };
 }
@@ -58,7 +61,7 @@ export function fetchSchedule(date) {
 
 router.get('/schedule', (req, res) => {
   try {
-    res.json(fetchSchedule(req.query.date));
+    res.json(fetchSchedule(req.query.date, req.profileId));
   } catch (error) {
     res.status(400).json({ error: error.message, code: 'VALIDATION_ERROR' });
   }
@@ -140,9 +143,9 @@ function buildCalendar(date, events) {
 }
 
 /** Turns stored schedule blocks (or, as a fallback, dated pending tasks) into calendar events. */
-function eventsForDate(date) {
+function eventsForDate(date, profileId = 'owner') {
   const day = icsDateTime(date);
-  const blocks = blocksFor(date);
+  const blocks = blocksFor(date, profileId);
 
   if (blocks.length) {
     return blocks.map((block) => {
@@ -163,10 +166,10 @@ function eventsForDate(date) {
     .prepare(
       `SELECT id, title, due_date, estimated_minutes, priority
        FROM tasks
-       WHERE status = 'pending' AND due_date IS NOT NULL
+       WHERE status = 'pending' AND due_date IS NOT NULL AND profile_id = ?
        ORDER BY due_date ASC`,
     )
-    .all();
+    .all(profileId);
 
   return tasks.map((task) => {
     const taskDay = icsDateTime(task.due_date);
@@ -184,7 +187,7 @@ function eventsForDate(date) {
 router.get('/schedule/export.ics', (req, res) => {
   try {
     const date = resolveDate(req.query.date);
-    const calendar = buildCalendar(date, eventsForDate(date));
+    const calendar = buildCalendar(date, eventsForDate(date, req.profileId));
 
     res.type('text/calendar; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="silan-${date}.ics"`);
@@ -229,7 +232,7 @@ function githubFailure(res, error) {
  */
 router.post('/integrations/github/import', async (req, res) => {
   const repo = String(req.body?.repo ?? req.query.repo ?? '').trim();
-  const token = process.env.GITHUB_PAT;
+  const token = req.githubPat || process.env.GITHUB_PAT;
 
   if (repo && !REPO_PATTERN.test(repo)) {
     return res.status(400).json({
@@ -253,16 +256,16 @@ router.post('/integrations/github/import', async (req, res) => {
     const issues = listing.issues;
 
     const existsByRef = db.prepare(
-      `SELECT id FROM tasks WHERE source = 'github' AND source_ref = ? LIMIT 1`,
+      `SELECT id FROM tasks WHERE source = 'github' AND profile_id = ? AND source_ref = ? LIMIT 1`,
     );
     // Legacy rows (imported before source_ref existed) can only be matched by title.
     const existsByLegacyTitle = db.prepare(
-      `SELECT id FROM tasks WHERE source = 'github' AND source_ref IS NULL AND title = ? LIMIT 1`,
+      `SELECT id FROM tasks WHERE source = 'github' AND profile_id = ? AND source_ref IS NULL AND title = ? LIMIT 1`,
     );
-    const backfillRef = db.prepare('UPDATE tasks SET source_ref = ? WHERE id = ?');
+    const backfillRef = db.prepare('UPDATE tasks SET source_ref = ? WHERE id = ? AND profile_id = ?');
     const insert = db.prepare(
-      `INSERT INTO tasks (title, description, priority, status, due_date, estimated_minutes, source, source_ref, last_activity_at)
-       VALUES (?, ?, ?, 'pending', NULL, 60, 'github', ?, CURRENT_TIMESTAMP)`,
+      `INSERT INTO tasks (title, description, priority, status, due_date, estimated_minutes, source, source_ref, last_activity_at, profile_id)
+       VALUES (?, ?, ?, 'pending', NULL, 60, 'github', ?, CURRENT_TIMESTAMP, ?)`,
     );
 
     const imported = [];
@@ -273,18 +276,18 @@ router.post('/integrations/github/import', async (req, res) => {
         const url = issue.html_url ?? null;
         const title = `#${issue.number} ${String(issue.title ?? 'Untitled issue')}`.slice(0, 300);
 
-        const known = url ? existsByRef.get(url) : null;
-        const legacy = known ? null : existsByLegacyTitle.get(title);
+        const known = url ? existsByRef.get(req.profileId, url) : null;
+        const legacy = known ? null : existsByLegacyTitle.get(req.profileId, title);
         if (known || legacy) {
           // Adopt legacy rows so the next sync matches on URL alone.
-          if (!known && legacy && url) backfillRef.run(url, legacy.id);
+          if (!known && legacy && url) backfillRef.run(url, legacy.id, req.profileId);
           skipped += 1;
           continue;
         }
 
         const bodyText = issue.body ? String(issue.body).slice(0, 1500) : '';
         const description = `${bodyText}${bodyText ? '\n\n' : ''}${url ?? ''}`.slice(0, 2000);
-        const info = insert.run(title, description, priorityFromLabels(issue.labels), url);
+        const info = insert.run(title, description, priorityFromLabels(issue.labels), url, req.profileId);
         imported.push({
           id: Number(info.lastInsertRowid),
           title,
@@ -320,7 +323,7 @@ router.post('/integrations/github/import', async (req, res) => {
 router.get('/integrations/github/issues', async (req, res) => {
   const repo = String(req.query.repo ?? '').trim();
   const state = String(req.query.state ?? 'all').trim().toLowerCase();
-  const token = process.env.GITHUB_PAT;
+  const token = req.githubPat || process.env.GITHUB_PAT;
 
   if (repo && !REPO_PATTERN.test(repo)) {
     return res.status(400).json({
@@ -380,10 +383,10 @@ router.get('/agent/watchdog', (req, res) => {
       `SELECT id, title, priority, due_date, estimated_minutes,
               CAST(julianday(?) - julianday(due_date) AS INTEGER) AS days_overdue
        FROM tasks
-       WHERE status = 'pending' AND due_date IS NOT NULL AND due_date < ?
+       WHERE status = 'pending' AND due_date IS NOT NULL AND due_date < ? AND profile_id = ?
        ORDER BY due_date ASC`,
     )
-    .all(today, today);
+    .all(today, today, req.profileId);
 
   const idle = db
     .prepare(
@@ -391,9 +394,10 @@ router.get('/agent/watchdog', (req, res) => {
               CAST((julianday('now') - julianday(last_activity_at)) * 24 AS INTEGER) AS idle_hours
        FROM tasks
        WHERE status = 'pending' AND last_activity_at <= datetime('now', '-2 hours')
+         AND profile_id = ?
        ORDER BY last_activity_at ASC`,
     )
-    .all();
+    .all(req.profileId);
 
   const blockedHighPriority = idle.filter((task) => task.priority === 'high');
 

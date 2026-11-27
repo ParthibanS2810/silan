@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS agent_logs (
 );
 
 CREATE TABLE IF NOT EXISTS integrations (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
+  profile_id TEXT PRIMARY KEY,
   email TEXT,
   calendar_url TEXT,
   reminder_lead_minutes INTEGER DEFAULT 10,
@@ -72,7 +72,6 @@ CREATE TABLE IF NOT EXISTS meetings (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT OR IGNORE INTO integrations (id) VALUES (1);
 
 CREATE INDEX IF NOT EXISTS idx_meetings_start ON meetings(start_at);
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
@@ -87,18 +86,55 @@ CREATE INDEX IF NOT EXISTS idx_logs_created_at ON agent_logs(created_at);
  * last_activity_at. CREATE TABLE IF NOT EXISTS does not add columns to an
  * existing table, so check and patch the one column the watchdog depends on.
  */
-function ensureTaskColumn(name, ddl, backfill) {
-  const columns = db.prepare('PRAGMA table_info(tasks)').all();
+function ensureColumn(table, name, ddl, backfill) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all();
   if (columns.some((column) => column.name === name)) return false;
-  db.exec(`ALTER TABLE tasks ADD COLUMN ${ddl}`);
+  db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
   if (backfill) db.exec(backfill);
   return true;
 }
+
+const ensureTaskColumn = (name, ddl, backfill) => ensureColumn('tasks', name, ddl, backfill);
 
 ensureTaskColumn('last_activity_at', 'last_activity_at DATETIME', 'UPDATE tasks SET last_activity_at = COALESCE(updated_at, CURRENT_TIMESTAMP)');
 // GitHub issue URL, so re-syncing an issue can never insert a second task.
 ensureTaskColumn('source_ref', 'source_ref TEXT');
 
+// --- per-browser workspace isolation -------------------------------
+ensureColumn('tasks', 'profile_id', 'profile_id TEXT', "UPDATE tasks SET profile_id = 'owner' WHERE profile_id IS NULL");
+ensureColumn('meetings', 'profile_id', 'profile_id TEXT', "UPDATE meetings SET profile_id = 'owner' WHERE profile_id IS NULL");
+ensureColumn('agent_logs', 'profile_id', 'profile_id TEXT', "UPDATE agent_logs SET profile_id = 'owner' WHERE profile_id IS NULL");
+ensureColumn('daily_schedule', 'profile_id', 'profile_id TEXT', "UPDATE daily_schedule SET profile_id = 'owner' WHERE profile_id IS NULL");
+
+// Legacy single-row integrations table -> profile-keyed table.
+const integrationColumns = db.prepare('PRAGMA table_info(integrations)').all();
+if (!integrationColumns.some((column) => column.name === 'profile_id')) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS integrations_v2 (
+      profile_id TEXT PRIMARY KEY,
+      email TEXT,
+      calendar_url TEXT,
+      reminder_lead_minutes INTEGER DEFAULT 10,
+      github_repo TEXT,
+      github_account TEXT,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT OR IGNORE INTO integrations_v2
+      (profile_id, email, calendar_url, reminder_lead_minutes, github_repo, github_account, updated_at)
+      SELECT 'owner', email, calendar_url, reminder_lead_minutes, github_repo, github_account, updated_at
+      FROM integrations WHERE id = 1;
+    DROP TABLE integrations;
+    ALTER TABLE integrations_v2 RENAME TO integrations;
+  `);
+}
+
+// Seed after migration so a legacy single-row table never sees a profile_id insert.
+db.exec("INSERT OR IGNORE INTO integrations (profile_id) VALUES ('owner')");
+
 db.exec('CREATE INDEX IF NOT EXISTS idx_tasks_source_ref ON tasks(source, source_ref)');
+db.exec('CREATE INDEX IF NOT EXISTS idx_tasks_profile ON tasks(profile_id, status)');
+db.exec('CREATE INDEX IF NOT EXISTS idx_meetings_profile ON meetings(profile_id, start_at)');
+db.exec('CREATE INDEX IF NOT EXISTS idx_logs_profile ON agent_logs(profile_id, id)');
+db.exec('CREATE INDEX IF NOT EXISTS idx_schedule_profile ON daily_schedule(profile_id, plan_date)');
 
 export default db;

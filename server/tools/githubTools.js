@@ -42,11 +42,11 @@ function normalizeIncludeComments(value) {
  * Fetch live GitHub issues with exact counts per state plus latest comments.
  * Works for a single repo or for everything assigned to the PAT's account.
  */
-export async function checkGitHubIssues(args = {}) {
+export async function checkGitHubIssues(args = {}, context = {}) {
   const repo = normalizeRepo(args.repo);
   const state = normalizeState(args.state);
   const includeComments = normalizeIncludeComments(args.includeComments);
-  const token = process.env.GITHUB_PAT;
+  const token = context.githubPat || process.env.GITHUB_PAT;
 
   if (!token) {
     throw new ToolValidationError(

@@ -6,20 +6,23 @@ import { Router } from 'express';
 import db from '../db/database.js';
 import { fetchSchedule } from './scheduleRoutes.js';
 import { getTasks, todayLocal } from '../tools/taskTools.js';
+import { checkSharedKeyLimit } from '../services/rateLimit.js';
 import { AgentError, runAgentTurn } from '../services/llmAgent.js';
 
 const router = Router();
 
 /** Fresh SQLite state so the client never renders a stale list after a tool call. */
-function currentState() {
+function currentState(profileId) {
   const date = todayLocal();
-  const { tasks } = getTasks({ status: 'all' });
-  const { blocks } = fetchSchedule(date);
+  const { tasks } = getTasks({ status: 'all' }, profileId);
+  const { blocks } = fetchSchedule(date, profileId);
   return { date, tasks, schedule: blocks };
 }
 
 router.post('/agent/chat', async (req, res) => {
   try {
+    if (req.usesSharedGemini) checkSharedKeyLimit(req.profileId, 'gemini');
+
     const payload = req.body ?? {};
     const { reply, toolCalls, provider, model, replyLanguage, resolvedLanguage, tamilStyle, taskLanguage } =
       await runAgentTurn(
@@ -29,9 +32,12 @@ router.post('/agent/chat', async (req, res) => {
         replyLanguage: payload.replyLanguage ?? payload.language,
         tamilStyle: payload.tamilStyle,
         taskLanguage: payload.taskLanguage,
+        profileId: req.profileId,
+        geminiKey: req.geminiKey,
+        githubPat: req.githubPat,
       },
     );
-    const { date, tasks, schedule } = currentState();
+    const { date, tasks, schedule } = currentState(req.profileId);
 
     res.json({
       reply,
@@ -64,9 +70,9 @@ router.get('/logs', (req, res) => {
     const rows = db
       .prepare(
         `SELECT id, user_prompt, tool_name, tool_args, tool_result, provider, created_at
-         FROM agent_logs ORDER BY id DESC LIMIT ?`,
+         FROM agent_logs WHERE profile_id = ? ORDER BY id DESC LIMIT ?`,
       )
-      .all(safeLimit);
+      .all(req.profileId, safeLimit);
 
     const logs = rows.map((row) => ({
       ...row,

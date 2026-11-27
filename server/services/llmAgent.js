@@ -219,20 +219,19 @@ class ModelUnavailableError extends Error {
   }
 }
 
-let client = null;
+const clients = new Map();
 
-function getClient() {
-  if (!process.env.GEMINI_API_KEY) {
+function getClient(apiKey) {
+  const key = apiKey || process.env.GEMINI_API_KEY;
+  if (!key) {
     throw new AgentError(
-      'GEMINI_API_KEY is not set. Add it to server/.env and restart the server.',
+      'No Gemini key available. Add GEMINI_API_KEY on the server or your own key in Settings.',
       503,
       'MISSING_API_KEY',
     );
   }
-  if (!client) {
-    client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  }
-  return client;
+  if (!clients.has(key)) clients.set(key, new GoogleGenAI({ apiKey: key }));
+  return clients.get(key);
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -295,11 +294,11 @@ ${taskLanguageInstruction(taskLanguage)}
 }
 
 const insertLog = db.prepare(
-  `INSERT INTO agent_logs (user_prompt, tool_name, tool_args, tool_result, provider)
-   VALUES (?, ?, ?, ?, ?)`,
+  `INSERT INTO agent_logs (user_prompt, tool_name, tool_args, tool_result, provider, profile_id)
+   VALUES (?, ?, ?, ?, ?, ?)`,
 );
 
-function logExecution(userPrompt, name, args, outcome) {
+function logExecution(userPrompt, name, args, outcome, profileId = 'owner') {
   try {
     insertLog.run(
       String(userPrompt).slice(0, 2000),
@@ -307,6 +306,7 @@ function logExecution(userPrompt, name, args, outcome) {
       JSON.stringify(args ?? {}),
       JSON.stringify(outcome ?? {}).slice(0, 8000),
       PROVIDER,
+      profileId,
     );
   } catch (error) {
     // Never let an audit-log failure break the user's turn.
@@ -333,10 +333,16 @@ export async function runAgentTurn(userMessage, options = {}) {
   if (!message) throw new AgentError('message must be a non-empty string', 400, 'VALIDATION_ERROR');
   if (message.length > 4000) throw new AgentError('message must be 4000 characters or fewer', 400, 'VALIDATION_ERROR');
 
-  const { replyLanguage, tamilStyle, taskLanguage } = normalizeAgentOptions(options);
+  const {
+    replyLanguage,
+    tamilStyle,
+    taskLanguage,
+  } = normalizeAgentOptions(options);
+  const profileId = options.profileId ?? 'owner';
+  const githubPat = options.githubPat ?? process.env.GITHUB_PAT;
   // 'auto' is resolved from the user's own script here, not left to the model.
   const resolvedLanguage = replyLanguage === 'auto' ? detectMessageLanguage(message) : replyLanguage;
-  const ai = getClient();
+  const ai = getClient(options.geminiKey);
   const contents = [{ role: 'user', parts: [{ text: message }] }];
   const toolCalls = [];
   const instruction = systemInstruction({
@@ -417,9 +423,9 @@ export async function runAgentTurn(userMessage, options = {}) {
         for (const call of functionCalls) {
           const name = call.name ?? 'unknown';
           const args = call.args ?? {};
-          const outcome = await executeTool(name, args);
+          const outcome = await executeTool(name, args, { profileId, githubPat });
 
-          logExecution(message, name, args, outcome);
+          logExecution(message, name, args, outcome, profileId);
           toolCalls.push({
             name,
             args,

@@ -4,8 +4,8 @@ import db from '../db/database.js';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const REPO_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 
-export function readIntegrations() {
-  const row = db.prepare('SELECT * FROM integrations WHERE id = 1').get() ?? {};
+export function readIntegrations(profileId = 'owner') {
+  const row = db.prepare('SELECT * FROM integrations WHERE profile_id = ?').get(profileId) ?? {};
   return {
     email: row.email ?? null,
     calendarUrl: row.calendar_url ?? null,
@@ -19,7 +19,7 @@ export function readIntegrations() {
   };
 }
 
-export function saveEmailSettings({ email, calendarUrl, reminderLeadMinutes }) {
+export function saveEmailSettings({ email, calendarUrl, reminderLeadMinutes, profileId = 'owner' }) {
   const cleanEmail = email === undefined ? undefined : String(email ?? '').trim();
   if (cleanEmail !== undefined && cleanEmail && !EMAIL_RE.test(cleanEmail)) {
     throw Object.assign(new Error('email is not a valid address'), { status: 400, code: 'VALIDATION_ERROR' });
@@ -44,19 +44,25 @@ export function saveEmailSettings({ email, calendarUrl, reminderLeadMinutes }) {
     }
   }
 
+  db.prepare('INSERT OR IGNORE INTO integrations (profile_id) VALUES (?)').run(profileId);
   db.prepare(
     `UPDATE integrations SET
        email = COALESCE(?, email),
        calendar_url = COALESCE(?, calendar_url),
        reminder_lead_minutes = COALESCE(?, reminder_lead_minutes),
        updated_at = CURRENT_TIMESTAMP
-     WHERE id = 1`,
-  ).run(cleanEmail === '' ? null : (cleanEmail ?? null), cleanCalendar === '' ? null : (cleanCalendar ?? null), lead ?? null);
+     WHERE profile_id = ?`,
+  ).run(
+    cleanEmail === '' ? null : (cleanEmail ?? null),
+    cleanCalendar === '' ? null : (cleanCalendar ?? null),
+    lead ?? null,
+    profileId,
+  );
 
-  return readIntegrations();
+  return readIntegrations(profileId);
 }
 
-export function saveGithubSettings({ repo, account }) {
+export function saveGithubSettings({ repo, account, profileId = 'owner' }) {
   if (repo !== undefined && repo !== null && repo !== '') {
     if (!REPO_RE.test(String(repo))) {
       throw Object.assign(new Error('repo must look like "owner/name"'), {
@@ -65,14 +71,15 @@ export function saveGithubSettings({ repo, account }) {
       });
     }
   }
+  db.prepare('INSERT OR IGNORE INTO integrations (profile_id) VALUES (?)').run(profileId);
   db.prepare(
     `UPDATE integrations SET
        github_repo = COALESCE(?, github_repo),
        github_account = COALESCE(?, github_account),
        updated_at = CURRENT_TIMESTAMP
-     WHERE id = 1`,
-  ).run(repo ? String(repo) : null, account ? String(account) : null);
-  return readIntegrations();
+     WHERE profile_id = ?`,
+  ).run(repo ? String(repo) : null, account ? String(account) : null, profileId);
+  return readIntegrations(profileId);
 }
 
 function normalizeStart(value) {
@@ -85,7 +92,7 @@ function normalizeStart(value) {
   return date.toISOString();
 }
 
-export function createMeeting({ title, startAt, url, source }) {
+export function createMeeting({ title, startAt, url, source, profileId = 'owner' }) {
   const cleanTitle = String(title ?? '').trim();
   if (!cleanTitle) {
     throw Object.assign(new Error('title is required'), { status: 400, code: 'VALIDATION_ERROR' });
@@ -99,25 +106,36 @@ export function createMeeting({ title, startAt, url, source }) {
   }
 
   const info = db
-    .prepare('INSERT INTO meetings (title, start_at, url, source) VALUES (?, ?, ?, ?)')
-    .run(cleanTitle.slice(0, 200), normalizeStart(startAt), cleanUrl, String(source ?? 'manual').slice(0, 40));
+    .prepare('INSERT INTO meetings (title, start_at, url, source, profile_id) VALUES (?, ?, ?, ?, ?)')
+    .run(
+      cleanTitle.slice(0, 200),
+      normalizeStart(startAt),
+      cleanUrl,
+      String(source ?? 'manual').slice(0, 40),
+      profileId,
+    );
 
   return db.prepare('SELECT * FROM meetings WHERE id = ?').get(Number(info.lastInsertRowid));
 }
 
-export function listUpcomingMeetings({ days = 7, limit = 20 } = {}) {
+export function listUpcomingMeetings({ days = 7, limit = 20, profileId = 'owner' } = {}) {
   const now = Date.now();
   const horizon = new Date(now + days * 86_400_000).toISOString();
   const rows = db
     .prepare(
       `SELECT * FROM meetings
-       WHERE start_at >= ? AND start_at <= ?
+       WHERE profile_id = ? AND start_at >= ? AND start_at <= ?
        ORDER BY start_at ASC
        LIMIT ?`,
     )
-    .all(new Date(now - 5 * 60_000).toISOString(), horizon, Math.min(Number(limit) || 20, 50));
+    .all(
+      profileId,
+      new Date(now - 5 * 60_000).toISOString(),
+      horizon,
+      Math.min(Number(limit) || 20, 50),
+    );
 
-  const lead = readIntegrations().reminderLeadMinutes;
+  const lead = readIntegrations(profileId).reminderLeadMinutes;
   return rows.map((row) => {
     const startsInMinutes = Math.round((new Date(row.start_at).getTime() - now) / 60_000);
     return {
@@ -133,7 +151,7 @@ export function listUpcomingMeetings({ days = 7, limit = 20 } = {}) {
   });
 }
 
-export function setMeetingReminder({ meetingId, title, leadMinutes = 10 }) {
+export function setMeetingReminder({ meetingId, title, leadMinutes = 10, profileId = 'owner' }) {
   const lead = Number(leadMinutes);
   if (!Number.isInteger(lead) || lead < 0 || lead > 180) {
     throw Object.assign(new Error('leadMinutes must be an integer between 0 and 180'), {
@@ -143,21 +161,25 @@ export function setMeetingReminder({ meetingId, title, leadMinutes = 10 }) {
   }
 
   const meeting = meetingId
-    ? db.prepare('SELECT * FROM meetings WHERE id = ?').get(Number(meetingId))
+    ? db.prepare('SELECT * FROM meetings WHERE id = ? AND profile_id = ?').get(Number(meetingId), profileId)
     : title
       ? db
           .prepare(
-            `SELECT * FROM meetings WHERE title = ? AND start_at >= ?
+            `SELECT * FROM meetings WHERE title = ? AND profile_id = ? AND start_at >= ?
              ORDER BY start_at ASC LIMIT 1`,
           )
-          .get(String(title), new Date().toISOString())
+          .get(String(title), profileId, new Date().toISOString())
       : null;
 
   if (!meeting) {
     throw Object.assign(new Error('Meeting not found for that id/title'), { status: 404, code: 'NOT_FOUND' });
   }
 
-  db.prepare('UPDATE meetings SET remind_minutes = ? WHERE id = ?').run(lead, meeting.id);
+  db.prepare('UPDATE meetings SET remind_minutes = ? WHERE id = ? AND profile_id = ?').run(
+    lead,
+    meeting.id,
+    profileId,
+  );
   const remindAt = new Date(new Date(meeting.start_at).getTime() - lead * 60_000).toISOString();
   return { meetingId: meeting.id, title: meeting.title, startAt: meeting.start_at, leadMinutes: lead, remindAt };
 }

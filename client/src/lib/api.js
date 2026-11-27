@@ -3,6 +3,8 @@
 // Local dev and same-origin hosting use relative /api/... paths (Vite proxies
 // them to :5000). For the split deployment — Cloudflare Pages frontend + Node
 // backend — set VITE_API_BASE_URL at build time and every call is prefixed.
+import { profileHeaders } from './profile.js';
+
 export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 export const apiUrl = (path) => `${API_BASE}${path}`;
 
@@ -19,7 +21,10 @@ export class ApiError extends Error {
 async function request(path, { method = 'GET', body, signal } = {}) {
   const response = await fetch(apiUrl(path), {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers: {
+      ...profileHeaders(),
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   });
@@ -101,7 +106,7 @@ export const api = {
     try {
       response = await fetch(apiUrl('/api/tts'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...profileHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, language, voice }),
       });
     } catch {

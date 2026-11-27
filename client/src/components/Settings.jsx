@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import ActivityLog from './ActivityLog.jsx';
 import { TTS_PERSONAS } from '../lib/languages.js';
+import { getGithubPat, getGeminiKey, setGeminiKey, setGithubPat, setUserName } from '../lib/profile.js';
 import { Badge, Card, ErrorBanner, SectionHeading, Spinner, Toggle } from './ui.jsx';
 import { relativeTime } from '../lib/ui.js';
 
@@ -110,7 +111,15 @@ function ConnectedAccounts({
   onSaveEmail,
   onSaveGithub,
   onAddMeeting,
+  userName = 'Guest Workspace',
+  profileId = 'owner',
+  onUserNameChange,
+  onSwitchToOwner,
+  onResetWorkspace,
 }) {
+  const [nameDraft, setNameDraft] = useState(userName);
+  const [patDraft, setPatDraft] = useState(getGithubPat());
+  const [geminiDraft, setGeminiDraft] = useState(getGeminiKey());
   const [repoDraft, setRepoDraft] = useState(integrations?.github?.repo ?? '');
   const [tokenDraft, setTokenDraft] = useState('');
   const [emailDraft, setEmailDraft] = useState(integrations?.email ?? '');
@@ -197,6 +206,72 @@ function ConnectedAccounts({
         description="GitHub access, email and meeting reminders"
         action={<KeyRound className="mt-0.5 size-4 text-muted" aria-hidden="true" />}
       />
+
+      {/* This browser's workspace + optional BYOK keys (localStorage only). */}
+      <div className="mb-3 rounded-2xl border border-line p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[12px] text-ink">This browser's workspace</p>
+          <p className="font-mono text-[11px] text-muted">{profileId}</p>
+        </div>
+
+        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          <input
+            value={nameDraft}
+            onChange={(event) => setNameDraft(event.target.value)}
+            placeholder="Display name"
+            className="rounded-xl border border-line bg-surface px-3 py-2 text-[11px] text-body placeholder:text-muted focus:border-line-strong focus:outline-none"
+          />
+          <input
+            value={patDraft}
+            onChange={(event) => setPatDraft(event.target.value)}
+            type="password"
+            placeholder="GitHub PAT (optional)"
+            className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[11px] text-body placeholder:text-muted focus:border-line-strong focus:outline-none"
+          />
+          <input
+            value={geminiDraft}
+            onChange={(event) => setGeminiDraft(event.target.value)}
+            type="password"
+            placeholder="Gemini key (optional)"
+            className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[11px] text-body placeholder:text-muted focus:border-line-strong focus:outline-none"
+          />
+        </div>
+
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setUserName(nameDraft);
+              setGithubPat(patDraft);
+              setGeminiKey(geminiDraft);
+              onUserNameChange?.(nameDraft);
+              setMessage('Saved in this browser');
+            }}
+            className="cta rounded-xl px-3 py-2 text-[11px] font-medium"
+          >
+            Save identity
+          </button>
+          <button
+            type="button"
+            onClick={onSwitchToOwner}
+            className="rounded-xl border border-line px-3 py-2 text-[11px] text-muted transition-colors duration-150 hover:text-ink"
+          >
+            Use owner workspace
+          </button>
+          <button
+            type="button"
+            onClick={onResetWorkspace}
+            className="rounded-xl border border-line px-3 py-2 text-[11px] text-muted transition-colors duration-150 hover:text-ink"
+          >
+            New workspace
+          </button>
+        </div>
+
+        <p className="mt-2 text-[11px] leading-4 text-muted">
+          Identity and keys stay in this browser and travel as headers. Without a personal key, the
+          shared server key is used and limited to 20 agent runs per hour.
+        </p>
+      </div>
 
       {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
       {message ? <p className="mb-3 text-[11px] text-muted">{message}</p> : null}
@@ -369,6 +444,11 @@ export default function Settings({
   onSaveEmail,
   onSaveGithub,
   onAddMeeting,
+  userName = 'Guest Workspace',
+  profileId = 'owner',
+  onUserNameChange,
+  onSwitchToOwner,
+  onResetWorkspace,
   ttsPersona = 'female',
   onTtsPersonaChange,
 }) {
@@ -545,6 +625,11 @@ export default function Settings({
         onSaveEmail={onSaveEmail}
         onSaveGithub={onSaveGithub}
         onAddMeeting={onAddMeeting}
+        userName={userName}
+        profileId={profileId}
+        onUserNameChange={onUserNameChange}
+        onSwitchToOwner={onSwitchToOwner}
+        onResetWorkspace={onResetWorkspace}
       />
 
       <Card className="p-4">
