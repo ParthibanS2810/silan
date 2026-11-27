@@ -217,6 +217,22 @@ The model chain falls back automatically (`gemini-2.5-flash → 3.8-flash → 3.
 
 ---
 
+## Deployment (split: Cloudflare Pages + Node backend)
+
+The frontend and API can live on different hosts. Locally nothing changes — Vite proxies `/api` to `:5000`.
+
+**Frontend (Cloudflare Pages)**
+- Build command `npm run build`, output `dist/` (root `client/`).
+- Set `VITE_API_BASE_URL=https://your-backend.example.com` (no trailing slash required) so every `apiUrl()` call targets the API. Leave it empty for same-origin/dev.
+- `client/public/_redirects` (`/* /index.html 200`) is copied into the build, so SPA routes resolve.
+
+**Backend (any Node host)**
+- Start `npm start` in `server/`; it listens on `process.env.PORT || 5000`.
+- Set `CORS_ORIGIN=https://your-site.pages.dev` (comma-separated for several origins). Unset reflects any origin, which is what local dev and tunnels rely on.
+- `GEMINI_API_KEY` is required; `GITHUB_PAT` is optional.
+
+---
+
 ## License
 
 MIT © 2026 S. Parthiban — see [LICENSE](./LICENSE).

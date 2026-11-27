@@ -16,7 +16,11 @@ const HOST = '0.0.0.0';
 
 const app = express();
 
-app.use(cors());
+const corsOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean)
+  : true;
+
+app.use(cors({ origin: corsOrigins }));
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', (req, res) => {

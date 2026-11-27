@@ -1,5 +1,11 @@
-// Thin fetch layer over the Express backend. Everything is a relative /api/...
-// path so the Vite dev proxy (and any LAN/tunnel host) just works.
+// Thin fetch layer over the Express backend.
+//
+// Local dev and same-origin hosting use relative /api/... paths (Vite proxies
+// them to :5000). For the split deployment — Cloudflare Pages frontend + Node
+// backend — set VITE_API_BASE_URL at build time and every call is prefixed.
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+export const apiUrl = (path) => `${API_BASE}${path}`;
+
 export class ApiError extends Error {
   constructor(message, status, code, detail) {
     super(message);
@@ -11,7 +17,7 @@ export class ApiError extends Error {
 }
 
 async function request(path, { method = 'GET', body, signal } = {}) {
-  const response = await fetch(path, {
+  const response = await fetch(apiUrl(path), {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -49,7 +55,8 @@ export const api = {
   deleteTask: (id) => request(`/api/tasks/${id}`, { method: 'DELETE' }),
 
   getSchedule: (date) => request(`/api/schedule${date ? `?date=${encodeURIComponent(date)}` : ''}`),
-  icsUrl: (date) => `/api/schedule/export.ics${date ? `?date=${encodeURIComponent(date)}` : ''}`,
+  icsUrl: (date) =>
+    apiUrl(`/api/schedule/export.ics${date ? `?date=${encodeURIComponent(date)}` : ''}`),
 
   logs: (limit = 50) => request(`/api/logs?limit=${limit}`),
 
@@ -92,7 +99,7 @@ export const api = {
   tts: async ({ text, language = 'auto', voice = 'female' }) => {
     let response;
     try {
-      response = await fetch('/api/tts', {
+      response = await fetch(apiUrl('/api/tts'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, language, voice }),
