@@ -1,7 +1,7 @@
 {
-  "name": "SILAN — Autonomous Task Agent",
+  "name": "SILAN",
   "short_name": "SILAN",
-  "description": "SILAN — autonomous voice-first task and daily execution agent. Every thread. Every task. Connected.",
+  "description": "SILAN \u2014 autonomous voice-first task and daily execution agent. Every thread. Every task. Connected.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -20,6 +20,24 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
