@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PanelRightClose, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, PanelRightClose, RefreshCw, TriangleAlert } from 'lucide-react';
 import { Spinner } from './ui.jsx';
 import { relativeTime } from '../lib/ui.js';
 
@@ -30,8 +30,12 @@ function IssueRow({ issue, imported, importing, onImport, index = 0 }) {
             <span className="font-mono text-[11px] tabular-nums text-muted">#{issue.number}</span>
             <span className="truncate text-[11px] text-muted">{issue.state}</span>
           </div>
-          <p className="mt-1 text-[13px] leading-5 text-ink group-hover:underline group-hover:underline-offset-4">
-            {issue.title}
+          <p className="mt-1 flex items-start gap-1 text-[13px] leading-5 text-ink group-hover:underline group-hover:underline-offset-4">
+            <span className="min-w-0">{issue.title}</span>
+            <ArrowUpRight
+              className="mt-0.5 size-3 shrink-0 text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+              aria-hidden="true"
+            />
           </p>
           <p className="mt-1 truncate font-mono text-[11px] text-muted">
             {issue.repository}

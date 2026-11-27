@@ -21,11 +21,7 @@ import {
   minutesLabel,
 } from '../lib/ui.js';
 
-const EXAMPLES = [
-  'Finish project, study 2 hours, 3 PM meeting, submit assignment tomorrow. Plan my day.',
-  'Add a high-priority task to finish the landing page tonight.',
-  'How many GitHub issues are open, and is anything overdue?',
-];
+
 
 const SELECT_CLASS =
   'rounded-lg border border-line bg-surface px-2 py-1 text-[11px] text-body transition-colors duration-150 focus:border-line-strong focus:outline-none';
@@ -70,6 +66,8 @@ export default function Workspace({
   issues,
   importedNumbers,
   onOpenGitHub,
+  meetings = [],
+  onImportGitHub,
   replyLanguage,
   tamilStyle,
   taskLanguage,
@@ -108,6 +106,10 @@ export default function Workspace({
 
   const blockerCount =
     guard.overdue.length + guard.unscheduledIssues.length + (guard.overflow ? 1 : 0);
+
+  // Compact the conversation card until there is a real thread to read.
+  const compact = messages.length <= 2;
+  const nextMeeting = meetings.find((meeting) => meeting.startsInMinutes >= 0) ?? null;
 
   useEffect(() => {
     const node = textareaRef.current;
@@ -226,32 +228,74 @@ export default function Workspace({
         </dl>
       </header>
 
+      {nextMeeting && nextMeeting.startsInMinutes <= 240 ? (
+        <section className="neu flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-5 py-3 text-[11px]">
+          <span className="font-medium text-ink">{nextMeeting.title}</span>
+          <span className="text-muted">
+            {nextMeeting.startsInMinutes <= 0
+              ? 'starting now'
+              : `in ${nextMeeting.startsInMinutes} min`}
+          </span>
+          <span className="font-mono text-muted">
+            {new Date(nextMeeting.startAt).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+          </span>
+          {nextMeeting.url ? (
+            <a
+              href={nextMeeting.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-auto text-[11px] text-ink underline underline-offset-4"
+            >
+              Join meeting
+            </a>
+          ) : null}
+        </section>
+      ) : null}
+
       {/* Conversation */}
-      <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className={`flex min-h-0 flex-1 flex-col gap-3 ${compact ? 'justify-center' : ''}`}>
         <div
           ref={feedRef}
-          className="rubber-band neu flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-3xl px-5 py-4"
+          className={`rubber-band neu flex flex-col gap-3 overflow-y-auto rounded-3xl px-5 py-4 ${
+            compact ? 'min-h-[220px] max-h-[420px] shrink-0' : 'min-h-0 flex-1'
+          }`}
         >
           {messages.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-start gap-4 px-2 py-4 text-center md:justify-center">
-              <BrandEmblem className="size-12" />
-              <div>
-                <p className="text-[14px] font-medium text-ink">Tell SILAN what needs doing</p>
-                <p className="mx-auto mt-1 max-w-sm text-[12px] leading-5 text-muted">
+            /* Centred inside the flex-1 feed: no dead band on tall viewports. */
+            <div className="flex flex-1 items-center justify-center px-2 py-6">
+              <div className="w-full max-w-md rounded-2xl border border-line bg-raised/50 p-6 text-center">
+                <BrandEmblem className="mx-auto size-11" />
+                <p className="mt-4 text-[14px] font-medium text-ink">Tell SILAN what needs doing</p>
+                <p className="mx-auto mt-1 max-w-xs text-[12px] leading-5 text-muted">
                   English, Tamil or Tanglish in — validated tool calls against your own database.
                 </p>
-              </div>
-              <div className="flex w-full max-w-md flex-col gap-2">
-                {EXAMPLES.map((example) => (
+
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
                   <button
-                    key={example}
                     type="button"
-                    onClick={() => setInput(example)}
-                    className="rounded-xl border border-line bg-surface px-3 py-2 text-left text-[11px] leading-5 text-muted transition-colors duration-150 hover:text-body"
+                    onClick={onImportGitHub}
+                    className="rounded-full border border-line px-3 py-2 text-[12px] leading-4 text-body transition-colors duration-150 hover:border-line-strong hover:text-ink"
                   >
-                    {example}
+                    Import {guard.unscheduledIssues.length} open GitHub issues
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => onSend('What meetings do I have coming up?')}
+                    className="rounded-full border border-line px-3 py-2 text-[12px] leading-4 text-body transition-colors duration-150 hover:border-line-strong hover:text-ink"
+                  >
+                    Check upcoming meetings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSend('Plan my day.')}
+                    className="rounded-full border border-line px-3 py-2 text-[12px] leading-4 text-body transition-colors duration-150 hover:border-line-strong hover:text-ink"
+                  >
+                    Plan my day
+                  </button>
+                </div>
               </div>
             </div>
           ) : (

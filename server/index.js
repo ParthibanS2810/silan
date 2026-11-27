@@ -4,6 +4,7 @@ import { networkInterfaces } from 'node:os';
 import cors from 'cors';
 import express from 'express';
 import agentRoutes from './routes/agentRoutes.js';
+import integrationsRoutes from './routes/integrationsRoutes.js';
 import scheduleRoutes from './routes/scheduleRoutes.js';
 import ttsRoutes from './routes/ttsRoutes.js';
 import taskRoutes from './routes/taskRoutes.js';
@@ -42,6 +43,7 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/tasks', taskRoutes);
+app.use('/api', integrationsRoutes);
 app.use('/api', scheduleRoutes);
 app.use('/api', agentRoutes);
 app.use('/api', ttsRoutes);

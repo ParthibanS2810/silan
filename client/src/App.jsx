@@ -14,6 +14,7 @@ import DailyPlanner from './components/DailyPlanner.jsx';
 import GitHubRail from './components/GitHubRail.jsx';
 import IncomingCallModal from './components/IncomingCallModal.jsx';
 import Settings from './components/Settings.jsx';
+import SpiderLoader from './components/SpiderLoader.jsx';
 import TaskBoard from './components/TaskBoard.jsx';
 import Workspace from './components/Workspace.jsx';
 import { useVoice } from './hooks/useVoice.js';
@@ -91,6 +92,9 @@ export default function App() {
   const [issuesError, setIssuesError] = useState(null);
   const [importingRepo, setImportingRepo] = useState(null);
   const [issuesNote, setIssuesNote] = useState(null);
+  const [integrations, setIntegrations] = useState(null);
+  const [meetings, setMeetings] = useState([]);
+  const [booting, setBooting] = useState(true);
 
   // Theme lives on <html data-theme> so every CSS token flips at once.
   useEffect(() => {
@@ -155,6 +159,23 @@ export default function App() {
     }
   }, []);
 
+  const loadIntegrations = useCallback(async () => {
+    try {
+      setIntegrations(await api.integrations());
+    } catch {
+      // integrations are optional; the rest of the app still works
+    }
+  }, []);
+
+  const loadMeetings = useCallback(async () => {
+    try {
+      const data = await api.meetings();
+      setMeetings(data?.meetings ?? []);
+    } catch {
+      setMeetings([]);
+    }
+  }, []);
+
   const loadIssues = useCallback(async (query) => {
     setIssuesLoading(true);
     try {
@@ -188,6 +209,55 @@ export default function App() {
     const id = setInterval(() => loadIssues(issuesQuery), 60_000);
     return () => clearInterval(id);
   }, [issuesQuery, loadIssues]);
+
+  useEffect(() => {
+    loadMeetings();
+    const id = setInterval(loadMeetings, 60_000);
+    return () => clearInterval(id);
+  }, [loadMeetings]);
+
+  useEffect(() => {
+    const startedAt = Date.now();
+    let cancelled = false;
+
+    Promise.allSettled([
+      refresh(),
+      loadIssues(issuesQuery),
+      loadHealth(),
+      loadIntegrations(),
+      loadMeetings(),
+    ]).then(() => {
+      const remaining = Math.max(0, 450 - (Date.now() - startedAt));
+      setTimeout(() => {
+        if (!cancelled) setBooting(false);
+      }, remaining);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+    // Boot runs once; later refreshes have their own effects.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Browser reminders for meetings inside their lead window.
+  useEffect(() => {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    for (const meeting of meetings) {
+      if (!meeting.isSoon) continue;
+      const key = `silan.meeting.${meeting.id}`;
+      try {
+        if (sessionStorage.getItem(key)) continue;
+        sessionStorage.setItem(key, '1');
+      } catch {
+        // storage refusal: notify at most once per page load
+      }
+      new Notification(`In ${meeting.startsInMinutes} min: ${meeting.title}`, {
+        body: meeting.url ? 'Open the meeting link from SILAN' : 'SILAN meeting reminder',
+        tag: `silan-meeting-${meeting.id}`,
+      });
+    }
+  }, [meetings]);
 
   // Hash routing keeps views deep-linkable and gives the mobile back button a target.
   useEffect(() => {
@@ -328,6 +398,37 @@ export default function App() {
     [refresh, loadIssues, issuesQuery],
   );
 
+  const importGithubNow = useCallback(async () => {
+    try {
+      const result = await api.githubImport(issuesQuery.repo || '');
+      await refresh({ quiet: true });
+      await loadIssues(issuesQuery);
+      return result;
+    } catch (error) {
+      setLoadError(error.message);
+      return null;
+    }
+  }, [issuesQuery, refresh, loadIssues]);
+
+  const saveEmail = useCallback(async (payload) => {
+    const next = await api.saveEmailIntegration(payload);
+    setIntegrations(next);
+    return next;
+  }, []);
+
+  const saveGithubAccount = useCallback(async (payload) => {
+    const next = await api.saveGithubIntegration(payload);
+    setIntegrations(next);
+    return next;
+  }, []);
+
+  const addMeeting = useCallback(async (payload) => {
+    const result = await api.addMeeting(payload);
+    setMeetings((current) => [...current, result.meeting].sort((a, b) => a.startAt.localeCompare(b.startAt)));
+    await loadMeetings();
+    return result;
+  }, [loadMeetings]);
+
   const importFromSettings = useCallback(
     async (repo) => {
       const result = await api.githubImport(repo);
@@ -370,7 +471,7 @@ export default function App() {
         >
           <BrandEmblem className="size-10" />
           <span className="min-w-0">
-            <span className="block text-[15px] font-semibold leading-tight tracking-tight text-ink">
+            <span className="block font-display text-[15px] font-semibold leading-tight tracking-[-0.025em] text-ink">
               SILAN
             </span>
             <span className="block text-[11px] leading-[1.35] text-muted">
@@ -493,7 +594,7 @@ export default function App() {
           <button type="button" onClick={() => navigate('workspace')} className="flex items-center gap-2">
             <BrandEmblem className="size-8" />
             <span className="text-left">
-              <span className="block text-[13px] font-semibold leading-tight tracking-tight text-ink">
+              <span className="block font-display text-[13px] font-semibold leading-tight tracking-[-0.025em] text-ink">
                 SILAN
               </span>
               <span className="block font-mono text-[11px] text-muted">{date}</span>
@@ -549,6 +650,8 @@ export default function App() {
                   issues={issues}
                   importedNumbers={importedNumbers}
                   onOpenGitHub={() => navigate('github')}
+                  meetings={meetings}
+                  onImportGitHub={importGithubNow}
                   replyLanguage={replyLanguage}
                   tamilStyle={tamilStyle}
                   taskLanguage={taskLanguage}
@@ -562,6 +665,7 @@ export default function App() {
                 <TaskBoard
                   tasks={tasks}
                   onChanged={() => refresh({ quiet: true })}
+                  onSyncGitHub={importGithubNow}
                   selectedDate={selectedDate}
                   onSelectDate={selectDate}
                   markers={datesWithTasks}
@@ -620,6 +724,11 @@ export default function App() {
                   onRefreshHealth={loadHealth}
                   onGithubImport={importFromSettings}
                   onTestCall={() => setTestCallSignal((value) => value + 1)}
+                  integrations={integrations}
+                  meetings={meetings}
+                  onSaveEmail={saveEmail}
+                  onSaveGithub={saveGithubAccount}
+                  onAddMeeting={addMeeting}
                   ttsPersona={ttsPersona}
                   onTtsPersonaChange={changeTtsPersona}
                 />
@@ -659,6 +768,7 @@ export default function App() {
         </nav>
       </div>
 
+      <SpiderLoader show={booting} />
       <IncomingCallModal testSignal={testCallSignal} voice={voice} onCompleteTask={completeFromCall} />
     </div>
   );

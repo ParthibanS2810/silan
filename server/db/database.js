@@ -52,6 +52,29 @@ CREATE TABLE IF NOT EXISTS agent_logs (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS integrations (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  email TEXT,
+  calendar_url TEXT,
+  reminder_lead_minutes INTEGER DEFAULT 10,
+  github_repo TEXT,
+  github_account TEXT,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS meetings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  start_at TEXT NOT NULL,
+  url TEXT,
+  source TEXT DEFAULT 'manual',
+  remind_minutes INTEGER DEFAULT 10,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT OR IGNORE INTO integrations (id) VALUES (1);
+
+CREATE INDEX IF NOT EXISTS idx_meetings_start ON meetings(start_at);
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date);
 CREATE INDEX IF NOT EXISTS idx_tasks_priority ON tasks(priority);

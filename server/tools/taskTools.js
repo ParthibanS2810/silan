@@ -5,6 +5,11 @@ import { Type } from '@google/genai';
 import db from '../db/database.js';
 import { ToolNotFoundError, ToolValidationError } from './toolErrors.js';
 import { checkGitHubIssues, checkGitHubIssuesDeclaration } from './githubTools.js';
+import {
+  getUpcomingMeetings,
+  meetingToolDeclarations,
+  scheduleMeetingReminder,
+} from './meetingTools.js';
 
 /* ------------------------------- errors -------------------------------- */
 
@@ -487,6 +492,8 @@ export function getProductivitySummary() {
 
 export const toolHandlers = {
   checkGitHubIssues,
+  getUpcomingMeetings,
+  scheduleMeetingReminder,
   createTask,
   getTasks,
   updateTask,
@@ -603,6 +610,7 @@ export const taskToolDeclarations = [
     },
   },
   checkGitHubIssuesDeclaration,
+  ...meetingToolDeclarations,
   {
     name: 'getProductivitySummary',
     description:

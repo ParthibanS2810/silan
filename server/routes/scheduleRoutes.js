@@ -223,10 +223,11 @@ function githubFailure(res, error) {
 /**
  * Sync open GitHub issues into tasks.
  * Body { repo?: "owner/repo" }. Without a repo, everything open and assigned to
- * the GITHUB_PAT account is synced. Dedupe is by issue URL (source_ref) and,
+ * the GITHUB_PAT account is synced. Connection settings live at
+ * POST /api/integrations/github (integrationsRoutes). Dedupe is by issue URL (source_ref) and,
  * for rows imported before that column existed, by title.
  */
-router.post('/integrations/github', async (req, res) => {
+router.post('/integrations/github/import', async (req, res) => {
   const repo = String(req.body?.repo ?? req.query.repo ?? '').trim();
   const token = process.env.GITHUB_PAT;
 

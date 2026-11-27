@@ -53,7 +53,16 @@ export const api = {
 
   logs: (limit = 50) => request(`/api/logs?limit=${limit}`),
 
-  githubImport: (repo) => request('/api/integrations/github', { method: 'POST', body: { repo } }),
+  githubImport: (repo) => request('/api/integrations/github/import', { method: 'POST', body: { repo } }),
+
+  integrations: () => request('/api/integrations'),
+  saveEmailIntegration: (payload) =>
+    request('/api/integrations/email', { method: 'POST', body: payload }),
+  saveGithubIntegration: (payload) =>
+    request('/api/integrations/github', { method: 'POST', body: payload }),
+
+  meetings: () => request('/api/meetings'),
+  addMeeting: (payload) => request('/api/meetings', { method: 'POST', body: payload }),
 
   watchdog: () => request('/api/agent/watchdog'),
 

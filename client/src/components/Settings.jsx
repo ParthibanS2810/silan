@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import {
+  Bell,
   Cpu,
+  ExternalLink,
   GitPullRequest,
   History,
   KeyRound,
+  Mail,
   PlayCircle,
   RefreshCw,
   SlidersHorizontal,
@@ -14,6 +17,334 @@ import ActivityLog from './ActivityLog.jsx';
 import { TTS_PERSONAS } from '../lib/languages.js';
 import { Badge, Card, ErrorBanner, SectionHeading, Spinner, Toggle } from './ui.jsx';
 import { relativeTime } from '../lib/ui.js';
+
+
+/** Local date key for a SQLite UTC timestamp. */
+function localDayKey(value) {
+  if (!value) return '';
+  const iso = String(value).replace(' ', 'T');
+  const date = new Date(iso.endsWith('Z') ? iso : `${iso}Z`);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function ActivityCharts({ logs }) {
+  const toolCounts = new Map();
+  for (const log of logs) {
+    toolCounts.set(log.tool_name, (toolCounts.get(log.tool_name) ?? 0) + 1);
+  }
+  const top = [...toolCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxTool = Math.max(1, ...top.map(([, count]) => count));
+
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (6 - index));
+    const key = localDayKey(date.toISOString());
+    return {
+      key,
+      label: date.toLocaleDateString([], { weekday: 'short' }).slice(0, 1),
+      count: logs.filter((log) => localDayKey(log.created_at) === key).length,
+    };
+  });
+  const maxDay = Math.max(1, ...days.map((day) => day.count));
+  const ok = logs.filter((log) => log.toolResult?.status !== 'error').length;
+  const successRate = logs.length ? Math.round((ok / logs.length) * 100) : 100;
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Card className="p-4">
+        <h2 className="text-[13px] font-medium text-ink">Tool executions</h2>
+        <p className="mt-0.5 text-[11px] text-muted">{logs.length} runs logged</p>
+        <ul className="mt-3 space-y-2">
+          {top.length === 0 ? (
+            <li className="text-[11px] text-muted">No tool runs yet</li>
+          ) : (
+            top.map(([name, count]) => (
+              <li key={name} className="flex items-center gap-2">
+                <span className="w-32 shrink-0 truncate font-mono text-[11px] text-body">{name}</span>
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-recessed">
+                  <span
+                    className="block h-full rounded-full bg-line-strong"
+                    style={{ width: `${Math.round((count / maxTool) * 100)}%` }}
+                  />
+                </span>
+                <span className="w-5 shrink-0 text-right font-mono text-[11px] tabular-nums text-muted">
+                  {count}
+                </span>
+              </li>
+            ))
+          )}
+        </ul>
+      </Card>
+
+      <Card className="p-4">
+        <h2 className="text-[13px] font-medium text-ink">Last 7 days</h2>
+        <p className="mt-0.5 text-[11px] text-muted">
+          {successRate}% ok · {ok} of {logs.length || 0} runs
+        </p>
+        <div className="mt-3 flex h-24 items-end gap-1.5">
+          {days.map((day) => (
+            <div key={day.key} className="flex flex-1 flex-col items-center gap-1">
+              <span className="font-mono text-[11px] tabular-nums text-muted">{day.count}</span>
+              <span className="flex w-full flex-1 items-end">
+                <span
+                  className="w-full rounded-t bg-line-strong"
+                  style={{ height: `${Math.max(4, Math.round((day.count / maxDay) * 100))}%` }}
+                />
+              </span>
+              <span className="font-mono text-[11px] text-muted">{day.label}</span>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function ConnectedAccounts({ integrations, meetings, onSaveEmail, onSaveGithub, onAddMeeting }) {
+  const [repoDraft, setRepoDraft] = useState(integrations?.github?.repo ?? '');
+  const [tokenDraft, setTokenDraft] = useState('');
+  const [emailDraft, setEmailDraft] = useState(integrations?.email ?? '');
+  const [calendarDraft, setCalendarDraft] = useState(integrations?.calendarUrl ?? '');
+  const [leadDraft, setLeadDraft] = useState(String(integrations?.reminderLeadMinutes ?? 10));
+  const [meetingTitle, setMeetingTitle] = useState('');
+  const [meetingStart, setMeetingStart] = useState('');
+  const [meetingUrl, setMeetingUrl] = useState('');
+  const [busy, setBusy] = useState(null);
+  const [message, setMessage] = useState(null);
+  const [error, setError] = useState(null);
+
+  const run = async (key, action, success) => {
+    setBusy(key);
+    setError(null);
+    setMessage(null);
+    try {
+      await action();
+      if (success) setMessage(success);
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveGithub = (event) => {
+    event.preventDefault();
+    run('github', () => onSaveGithub({ repo: repoDraft.trim() || undefined, token: tokenDraft.trim() || undefined }), 'GitHub updated');
+  };
+
+  const saveEmail = (event) => {
+    event.preventDefault();
+    run(
+      'email',
+      () =>
+        onSaveEmail({
+          email: emailDraft.trim(),
+          calendarUrl: calendarDraft.trim(),
+          reminderLeadMinutes: Number(leadDraft) || 10,
+        }),
+      'Email and reminders saved',
+    );
+  };
+
+  const addMeeting = (event) => {
+    event.preventDefault();
+    run(
+      'meeting',
+      async () => {
+        await onAddMeeting({
+          title: meetingTitle.trim(),
+          startAt: new Date(meetingStart).toISOString(),
+          url: meetingUrl.trim() || undefined,
+        });
+        setMeetingTitle('');
+        setMeetingStart('');
+        setMeetingUrl('');
+      },
+      'Meeting added',
+    );
+  };
+
+  const enableReminders = () =>
+    run(
+      'notify',
+      async () => {
+        if (!('Notification' in window)) throw new Error('This browser has no notification support');
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') throw new Error('Notification permission was not granted');
+        new Notification('SILAN reminders are on', { body: 'Meetings will notify you before they start' });
+      },
+      'Test reminder sent',
+    );
+
+  const account = integrations?.github?.account;
+  const upcoming = (meetings ?? []).slice(0, 3);
+
+  return (
+    <Card className="p-4">
+      <SectionHeading
+        title="Connected accounts"
+        description="GitHub access, email and meeting reminders"
+        action={<KeyRound className="mt-0.5 size-4 text-muted" aria-hidden="true" />}
+      />
+
+      {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
+      {message ? <p className="mb-3 text-[11px] text-muted">{message}</p> : null}
+
+      <div className="space-y-3">
+        <div className="rounded-2xl border border-line p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[12px] text-ink">GitHub</p>
+              <p className="font-mono text-[11px] text-muted">
+                {account ? `@${account} connected` : 'Not connected'}
+                {integrations?.github?.repo ? ` · ${integrations.github.repo}` : ''}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <a
+                href={account ? `https://github.com/${account}` : 'https://github.com'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-muted underline underline-offset-4 hover:text-ink"
+              >
+                Profile <ExternalLink className="size-3" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          <form onSubmit={saveGithub} className="mt-2 flex flex-wrap gap-2">
+            <input
+              value={repoDraft}
+              onChange={(event) => setRepoDraft(event.target.value)}
+              placeholder="owner/repo"
+              className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[11px] text-body placeholder:text-muted focus:border-line-strong focus:outline-none"
+            />
+            <input
+              value={tokenDraft}
+              onChange={(event) => setTokenDraft(event.target.value)}
+              placeholder="Token (optional)"
+              type="password"
+              className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[11px] text-body placeholder:text-muted focus:border-line-strong focus:outline-none"
+            />
+            <button type="submit" disabled={Boolean(busy)} className="cta rounded-xl px-3 py-2 text-[11px] font-medium disabled:opacity-40">
+              {busy === 'github' ? 'Saving' : 'Save'}
+            </button>
+          </form>
+        </div>
+
+        <div className="rounded-2xl border border-line p-3">
+          <div className="flex items-center gap-2">
+            <Mail className="size-3.5 text-muted" aria-hidden="true" />
+            <p className="text-[12px] text-ink">Email &amp; meetings</p>
+            {integrations?.email ? (
+              <a
+                href={`mailto:${integrations.email}`}
+                className="ml-auto font-mono text-[11px] text-muted underline underline-offset-4 hover:text-ink"
+              >
+                {integrations.email}
+              </a>
+            ) : null}
+          </div>
+
+          <form onSubmit={saveEmail} className="mt-2 grid gap-2 sm:grid-cols-2">
+            <input
+              value={emailDraft}
+              onChange={(event) => setEmailDraft(event.target.value)}
+              placeholder="you@example.com"
+              type="email"
+              className="rounded-xl border border-line bg-surface px-3 py-2 text-[11px] text-body placeholder:text-muted focus:border-line-strong focus:outline-none"
+            />
+            <input
+              value={calendarDraft}
+              onChange={(event) => setCalendarDraft(event.target.value)}
+              placeholder="Calendar ICS / feed URL"
+              className="rounded-xl border border-line bg-surface px-3 py-2 text-[11px] text-body placeholder:text-muted focus:border-line-strong focus:outline-none"
+            />
+            <label className="flex items-center gap-2 text-[11px] text-muted">
+              Reminder lead
+              <input
+                value={leadDraft}
+                onChange={(event) => setLeadDraft(event.target.value)}
+                type="number"
+                min="0"
+                max="180"
+                className="w-16 rounded-lg border border-line bg-surface px-2 py-1 font-mono text-[11px] text-body focus:border-line-strong focus:outline-none"
+              />
+              min
+            </label>
+            <div className="flex gap-2">
+              <button type="submit" disabled={Boolean(busy)} className="cta rounded-xl px-3 py-2 text-[11px] font-medium disabled:opacity-40">
+                {busy === 'email' ? 'Saving' : 'Save'}
+              </button>
+              <button
+                type="button"
+                onClick={enableReminders}
+                disabled={Boolean(busy)}
+                className="inline-flex items-center gap-1 rounded-xl border border-line px-3 py-2 text-[11px] text-muted transition-colors duration-150 hover:text-ink disabled:opacity-40"
+              >
+                <Bell className="size-3.5" aria-hidden="true" />
+                Test reminder
+              </button>
+            </div>
+          </form>
+
+          <form onSubmit={addMeeting} className="mt-3 grid gap-2 sm:grid-cols-2">
+            <input
+              value={meetingTitle}
+              onChange={(event) => setMeetingTitle(event.target.value)}
+              placeholder="Meeting title"
+              className="rounded-xl border border-line bg-surface px-3 py-2 text-[11px] text-body placeholder:text-muted focus:border-line-strong focus:outline-none"
+            />
+            <input
+              value={meetingStart}
+              onChange={(event) => setMeetingStart(event.target.value)}
+              type="datetime-local"
+              className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[11px] text-body focus:border-line-strong focus:outline-none"
+            />
+            <input
+              value={meetingUrl}
+              onChange={(event) => setMeetingUrl(event.target.value)}
+              placeholder="Meeting URL (Meet / Zoom)"
+              className="sm:col-span-2 rounded-xl border border-line bg-surface px-3 py-2 text-[11px] text-body placeholder:text-muted focus:border-line-strong focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={Boolean(busy) || !meetingTitle.trim() || !meetingStart}
+              className="justify-self-start rounded-xl border border-line px-3 py-2 text-[11px] text-body transition-colors duration-150 hover:border-line-strong hover:text-ink disabled:opacity-40"
+            >
+              Add meeting
+            </button>
+          </form>
+
+          {upcoming.length ? (
+            <ul className="mt-3 space-y-1.5 border-t border-line pt-2">
+              {upcoming.map((meeting) => (
+                <li key={meeting.id} className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="text-ink">{meeting.title}</span>
+                  <span className="font-mono text-muted">
+                    {new Date(meeting.startAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                  </span>
+                  {meeting.url ? (
+                    <a
+                      href={meeting.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ml-auto text-muted underline underline-offset-4 hover:text-ink"
+                    >
+                      Join
+                    </a>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 export default function Settings({
   health,
@@ -82,7 +413,10 @@ export default function Settings({
       </div>
 
       {section === 'activity' ? (
-        <ActivityLog logs={logs} loading={logsLoading} onRefresh={onRefreshLogs} />
+        <div className="space-y-3">
+          <ActivityCharts logs={logs} />
+          <ActivityLog logs={logs} loading={logsLoading} onRefresh={onRefreshLogs} />
+        </div>
       ) : (
         <>
       <Card className="p-4">
@@ -190,6 +524,14 @@ export default function Settings({
           ) : null}
         </div>
       </Card>
+
+      <ConnectedAccounts
+        integrations={integrations}
+        meetings={meetings}
+        onSaveEmail={onSaveEmail}
+        onSaveGithub={onSaveGithub}
+        onAddMeeting={onAddMeeting}
+      />
 
       <Card className="p-4">
         <SectionHeading

@@ -121,7 +121,7 @@ function TaskForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Add task' 
   );
 }
 
-export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(), onSelectDate, markers }) {
+export default function TaskBoard({ tasks, onChanged, onSyncGitHub, selectedDate = todayISO(), onSelectDate, markers }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [creating, setCreating] = useState(false);
@@ -307,6 +307,24 @@ export default function TaskBoard({ tasks, onChanged, selectedDate = todayISO(),
                 dayScoped.length
                   ? 'Try a different status or priority.'
                   : 'Undated tasks show under Today. Pick another date, or add one for this day.'
+              }
+              action={
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCreating(true)}
+                    className="cta rounded-xl px-3 py-2 text-[12px] font-medium"
+                  >
+                    Create first task
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSyncGitHub?.()}
+                    className="rounded-xl border border-line px-3 py-2 text-[12px] text-body transition-colors duration-150 hover:border-line-strong hover:text-ink"
+                  >
+                    Sync from GitHub
+                  </button>
+                </div>
               }
             />
           </Card>

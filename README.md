@@ -195,11 +195,14 @@ The model chain falls back automatically (`gemini-2.5-flash → 3.8-flash → 3.
 | `POST` | `/api/tasks/:id/complete` | Mark done |
 | `GET` | `/api/schedule?date=` | Blocks for a day |
 | `GET` | `/api/schedule/export.ics?date=` | RFC 5545 calendar download |
-| `POST` | `/api/integrations/github` | `{repo?}` → import open issues (deduped) |
+| `POST` | `/api/integrations/github` | `{repo?, token?}` → save GitHub connection |
+| `POST` | `/api/integrations/github/import` | `{repo?}` → import open issues (deduped) |
 | `GET` | `/api/integrations/github/issues` | Live issues for the GitHub view |
 | `GET` | `/api/agent/watchdog` | Overdue / idle tasks for the proactive call card |
 | `POST` | `/api/tts` | `{text, language?, voice?}` → `audio/mpeg` |
 | `GET` | `/api/tts/voices` | Persona → voice mapping |
+| `GET` `POST` | `/api/integrations` · `/api/integrations/email` | Connected accounts: email, ICS feed, reminder lead time |
+| `GET` `POST` | `/api/meetings` | Upcoming meetings with join links |
 | `GET` | `/api/health` | Model, key presence, DB path, uptime |
 
 ---
