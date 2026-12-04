@@ -1,14 +1,23 @@
-# SILAN
+# SILAN — KAREN Mark II
 
 <img src="client/public/favicon.svg" width="96" height="96" alt="SILAN emblem — angular geometric spider-Tamil mark" />
 
-**Autonomous Voice-First Personal Task & Execution Agent PWA**
+**Autonomous Voice-First Personal Task & Execution Agent PWA (Next-Generation Evolution of [Project-Karen — Mark I](https://github.com/ParthibanS2810/Project-Karen))**
 
 *Every thread. Every task. Connected.*
 
-SILAN turns messy natural language — typed or spoken, in English or Tamil — into real, validated changes in a local database: tasks created, priorities re-ranked, days scheduled conflict-free, and a spoken briefing read back in a natural neural voice.
+SILAN (**KAREN Mark II**) evolves the original local-first **KAREN Mark I** desktop companion into an autonomous, tool-executing personal productivity OS. It turns messy natural language — typed or spoken, in English, Tamil (Colloquial, Madurai, Tanglish, Formal, Classical), or Indic languages — into real, validated changes in a local SQLite database: tasks created, priorities re-ranked, days scheduled conflict-free, GitHub issues synced, and a spoken briefing read back in a natural neural voice.
 
 It is not a chatbot with a to-do list attached. The language model never writes SQL, shell or JavaScript. It can only call **nine validated tools**, each of which checks its arguments before touching SQLite.
+
+---
+
+## Evolution: KAREN Mark I → Mark II (SILAN)
+
+| Generation | Focus | Core Stack |
+| :--- | :--- | :--- |
+| **[Mark I (`Project-Karen`)](https://github.com/ParthibanS2810/Project-Karen)** | Local-first desktop companion, 3D ice-hologram HUD, live CPU/GPU/Battery telemetry, persistent fact memory, app launcher, local Whisper + Piper/Edge Tamil voice | Electron · Three.js · FastAPI · Ollama · Faster-Whisper · Piper ONNX |
+| **Mark II (`SILAN`)** | Autonomous multi-intent task execution, conflict-free daily planner, 9 validated LLM tools, multi-register Tamil/Indic voice, GitHub issue sync & `.ics` calendar export | React 19 · Vite · Tailwind v4 · Express 5 · SQLite · Gemini Tool Calling · `msedge-tts` |
 
 ---
 
